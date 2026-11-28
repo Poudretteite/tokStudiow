@@ -61,25 +61,25 @@ public class Announcement {
         this.content = content;
     }
 
-    static Announcement forGroup(User author, String title, String content, ClassGroup group) {
+    public static Announcement forGroup(User author, String title, String content, ClassGroup group) {
         Announcement a = new Announcement(author, title, content);
         a.classGroup = group;
         return a;
     }
 
-    static Announcement forFieldOfStudy(User author, String title, String content, FieldOfStudy field) {
+    public static Announcement forFieldOfStudy(User author, String title, String content, FieldOfStudy field) {
         Announcement a = new Announcement(author, title, content);
         a.fieldOfStudy = field;
         return a;
     }
 
-    static Announcement forFaculty(User author, String title, String content, Faculty faculty) {
+    public static Announcement forFaculty(User author, String title, String content, Faculty faculty) {
         Announcement a = new Announcement(author, title, content);
         a.faculty = faculty;
         return a;
     }
 
-    static Announcement forEveryone(User author, String title, String content) {
+    public static Announcement forEveryone(User author, String title, String content) {
         return new Announcement(author, title, content);
     }
 

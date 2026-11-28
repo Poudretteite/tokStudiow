@@ -62,7 +62,23 @@ Wymagania: Docker Desktop, JDK 21, Node.js 22+.
    cd apps/api
    ./gradlew bootRun
    ```
-   Migracje bazy wykonują się automatycznie. W trybie deweloperskim powstaje konto administratora z danych w `.env`.
+   Migracje bazy wykonują się automatycznie. W trybie deweloperskim (`dev`) pusta baza dostaje dane do pokazu,
+   a wszystkie konta mają hasło `DEV_ADMIN_PASSWORD` z `.env`:
+
+   | Konto | Rola | Co pokazuje |
+   |---|---|---|
+   | `DEV_ADMIN_EMAIL` z `.env` | administrator | konta, reset haseł, dziennik zdarzeń |
+   | `dziekanat.wnsit@tokstudiow.pl` | dziekanat WNŚiT | grupy, plan, zapisy, import studentów, protokoły |
+   | `dziekanat.wm@tokstudiow.pl` | dziekanat WM | drugi wydział – nie widzi danych WNŚiT |
+   | `jan.kowalski@tokstudiow.pl` | prowadzący | dziennik ocen, obecności, oceny końcowe, ogłoszenia |
+   | `marta.zielinska@tokstudiow.pl` | prowadząca | druga grupa laboratoryjna (tydzień B) |
+   | `adam.lis@tokstudiow.pl` | prowadzący WM | plan w wybrane tygodnie (pielęgniarstwo) |
+   | `an123456@tokstudiow.pl` | studentka | plan, oceny z poprawką, obecności, indeks, ogłoszenia |
+   | `pz123457@tokstudiow.pl` | student | dwa kierunki: zajęcia nakładają się między kierunkami |
+   | `nk123464@tokstudiow.pl` | studentka | hasło startowe – najpierw wymuszona zmiana hasła |
+   | `kw200101@tokstudiow.pl` | student WM | plan zmieniający się co tydzień |
+
+   Dane powstają tylko w pustej bazie. Żeby je odtworzyć: `docker compose down -v` i ponowne uruchomienie.
 
 4. Frontend (http://localhost:5173):
    ```bash
