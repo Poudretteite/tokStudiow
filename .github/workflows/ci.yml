@@ -59,6 +59,22 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=high
 
+  images:
+    name: Obrazy Docker – build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Obraz API
+        run: docker build --pull -t tokstudiow-api apps/api
+
+      - name: Obraz frontendu
+        run: docker build --pull -t tokstudiow-web apps/web
+
+      - name: Konfiguracja nginx
+        run: >
+          docker run --rm --add-host api:127.0.0.1 tokstudiow-web nginx -t
+
   secrets:
     name: Skan sekretów
     runs-on: ubuntu-latest
