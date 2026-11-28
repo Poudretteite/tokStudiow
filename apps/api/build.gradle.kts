@@ -49,6 +49,14 @@ tasks.register<Test>("unitTest") {
     useJUnitPlatform { excludeTags("integration") }
 }
 
+// Jeden plik do obrazu Docker o stałej nazwie (bez zwykłego „-plain.jar”)
+tasks.named<org.springframework.boot.gradle.tasks.bundling.BootJar>("bootJar") {
+    archiveFileName.set("app.jar")
+}
+tasks.named<Jar>("jar") {
+    enabled = false
+}
+
 tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun") {
     systemProperty("spring.profiles.active", "dev")
 }

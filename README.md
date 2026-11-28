@@ -10,32 +10,37 @@ Aplikacja webowa odwzorowująca uczelniany system zarządzania tokiem studiów, 
 - Logowanie z tokenami JWT, rotacją refresh tokenów i wykrywaniem ich kradzieży
 - Role: student, prowadzący, dziekanat, administrator
 - Struktura uczelni: wydziały, kierunki, semestry, sale, przedmioty z formami zajęć
-- Przebiegi studiów, grupy zajęciowe i zapisy
-- Oceny cząstkowe, oceny końcowe z zatwierdzaniem, terminy poprawkowe, indeks ze średnią
+- Przebiegi studiów, hurtowy import studentów (wklejka z Excela lub CSV) z automatycznym adresem uczelnianym
+- Grupy zajęciowe i zapisy z kontrolą kolizji w planie
+- Plan zajęć: co tydzień, tygodnie A/B albo wybrane tygodnie; kontrola kolizji sal, prowadzących i studentów
+- Oceny cząstkowe i końcowe, terminy poprawkowe, termin korekt (koniec sesji + 2 dni), indeks ze średnią
 - Obecności na zajęciach
+- Ogłoszenia dla grup, kierunków, wydziału i całej uczelni
 - Dziennik audytu wszystkich zmian
 
 ## Bezpieczeństwo
 - Autoryzacja na poziomie obiektów: dostęp do cudzych danych zwraca 404 (ochrona przed IDOR)
 - Token dostępu tylko w pamięci przeglądarki, refresh token w ciasteczku `HttpOnly`, `Secure`, `SameSite=Strict`
-- Hasła hashowane algorytmem BCrypt
+- Hasła: BCrypt (koszt 12), zasady wg NIST SP 800-63B, obowiązkowa zmiana hasła startowego, reset przez administratora lub dziekanat
+- Limit nieudanych prób logowania na konto i na adres IP (także dla nieistniejących kont)
+- Nagłówki bezpieczeństwa: Content-Security-Policy, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, HSTS
 - Dziennik audytu tylko do dopisywania (blokada `UPDATE`, `DELETE`, `TRUNCATE` w bazie)
-- Zatwierdzone oceny końcowe są niezmienne
-- CI: testy integracyjne i skan sekretów przy każdym pull requeście
+- Kontenery bez uprawnień roota, API niedostępne z zewnątrz poza reverse proxy
+- CI: testy jednostkowe i integracyjne, `npm audit`, budowa obrazów Docker i skan sekretów przy każdym pull requeście
 
 ## Stack
-- Frontend: React, TypeScript, Mantine, Vite
+- Frontend: React 19, TypeScript, Tailwind CSS, TanStack Query, Vite, Vitest
 - Backend: Java 21, Spring Boot 4, Spring Security, Gradle
 - Baza danych: PostgreSQL 17, migracje Flyway
-- Testy: JUnit 5, Testcontainers
-- Infrastruktura: Docker Compose, GitHub Actions
+- Testy: JUnit 5, Testcontainers, Vitest
+- Infrastruktura: Docker Compose, nginx, GitHub Actions
 
 ## Struktura
 ```
 apps/
-├── api/    backend (Spring Boot)
-└── web/    frontend (React)
-compose.yaml    baza danych do pracy lokalnej
+├── api/    backend (Spring Boot) + Dockerfile
+└── web/    frontend (React) + Dockerfile i konfiguracja nginx
+compose.yaml    baza do pracy lokalnej albo cały system (profil app)
 ```
 
 ## Uruchomienie lokalne
@@ -66,9 +71,21 @@ Wymagania: Docker Desktop, JDK 21, Node.js 22+.
    npm run dev
    ```
 
+## Cały system w Dockerze
+```bash
+docker compose --profile app up -d --build
+```
+Frontend i API pod http://localhost:8081 (nginx przekazuje `/api` do backendu). Z `SPRING_PROFILES_ACTIVE=dev`
+w `.env` powstają konta i dane do pokazu. Na serwerze z prawdziwym adresem przed nginx potrzebny jest HTTPS.
+
+Nagłówki produkcyjne (w tym CSP) można sprawdzić bez Dockera: `npm run build && npm run preview` w `apps/web`.
+
 ## Testy
 ```bash
 cd apps/api
-./gradlew test
+./gradlew unitTest   # same testy jednostkowe, kilka sekund
+./gradlew test       # wszystkie, także integracyjne
+cd ../web
+npm test
 ```
-Testy uruchamiają tymczasową bazę PostgreSQL w kontenerze, więc Docker musi być włączony.
+Testy integracyjne uruchamiają tymczasową bazę PostgreSQL w kontenerze, więc Docker musi być włączony.
