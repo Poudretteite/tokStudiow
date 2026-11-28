@@ -62,6 +62,13 @@ public class AssessmentItem {
         this.plannedDate = plannedDate;
     }
 
+    /** Poprawka prowadzącego: nazwa, waga i planowana data; skala zostaje, bo od niej zależą wpisane oceny. */
+    public void edit(String name, BigDecimal weightPercent, @Nullable LocalDate plannedDate) {
+        this.name = name;
+        this.weightPercent = weightPercent;
+        this.plannedDate = plannedDate;
+    }
+
     public UUID getId() { return id; }
     public ClassGroup getClassGroup() { return classGroup; }
     public GradingScale getGradingScale() { return gradingScale; }

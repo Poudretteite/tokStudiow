@@ -17,7 +17,9 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.contains;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -92,6 +94,72 @@ class PartialGradeTest extends IntegrationTest {
     @Test
     void otherLecturerCannotAddItemsToGroup() throws Exception {
         addItem(otherLecturerToken, group, "Kolokwium", "40").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void lecturerCorrectsItemNameWeightAndDate() throws Exception {
+        String itemId = idOf(addItem(lecturerToken, group, "Kolokwim 1", "40"));
+        addItem(lecturerToken, group, "Projekt", "60");
+
+        editItem(lecturerToken, itemId, "Kolokwium 1", "30", "2026-12-10")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Kolokwium 1"))
+                .andExpect(jsonPath("$.weightPercent").value(30))
+                .andExpect(jsonPath("$.plannedDate").value("2026-12-10"));
+        // waga tego elementu liczy się raz: 60 + 40 to dokładnie 100%, 60 + 41 już za dużo
+        editItem(lecturerToken, itemId, "Kolokwium 1", "40", null).andExpect(status().isOk());
+        editItem(lecturerToken, itemId, "Kolokwium 1", "41", null)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Total weight of assessment items cannot exceed 100%"));
+
+        createUser("Ada", "Admin", "admin@test.pl", Role.ADMIN);
+        auditHistory("assessment_item", itemId, tokenFor("admin@test.pl"))
+                .andExpect(jsonPath("$[0].oldValue.name").value("Kolokwium 1"))
+                .andExpect(jsonPath("$[1].oldValue.name").value("Kolokwim 1"));
+    }
+
+    @Test
+    void itemWithoutGradesCanBeDeletedAndNumberingDoesNotRepeat() throws Exception {
+        String first = idOf(addItem(lecturerToken, group, "Kolokwium 1", "40"));
+        addItem(lecturerToken, group, "Kolokwium 2", "40");
+
+        deleteItem(lecturerToken, first).andExpect(status().isNoContent());
+        addItem(lecturerToken, group, "Kolokwium 3", "20")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.orderIndex").value(3));
+        mvc.perform(get("/api/groups/{id}/assessment-items", group.getId()).header(AUTHORIZATION, bearer(annaToken)))
+                .andExpect(jsonPath("$[*].name", contains("Kolokwium 2", "Kolokwium 3")));
+    }
+
+    @Test
+    void itemWithGradesCannotBeDeleted() throws Exception {
+        String itemId = idOf(addItem(lecturerToken, group, "Kolokwium 1", "40"));
+        issue(lecturerToken, group, annaEnrollment.getId().toString(), itemId, numeric("4,0"));
+
+        deleteItem(lecturerToken, itemId)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Assessment item already has grades"));
+    }
+
+    @Test
+    void itemsAreLockedAfterFinalGradeApprovalAndForeignLecturer() throws Exception {
+        String itemId = idOf(addItem(lecturerToken, group, "Kolokwium 1", "40"));
+        editItem(otherLecturerToken, itemId, "Obce", "40", null).andExpect(status().isNotFound());
+        deleteItem(otherLecturerToken, itemId).andExpect(status().isNotFound());
+
+        String finalId = idOf(mvc.perform(put("/api/lecturer/groups/{id}/final-grades", group.getId())
+                .header(AUTHORIZATION, bearer(lecturerToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"enrollmentId": "%s", "attempt": "FIRST", "gradeValueId": "%s"}
+                        """.formatted(annaEnrollment.getId(), numeric("4,0")))));
+        mvc.perform(post("/api/lecturer/groups/{g}/final-grades/{id}/approve", group.getId(), finalId)
+                .header(AUTHORIZATION, bearer(lecturerToken)));
+
+        editItem(lecturerToken, itemId, "Kolokwium", "40", null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Assessment items are locked after final grade approval"));
+        deleteItem(lecturerToken, itemId).andExpect(status().isConflict());
     }
 
     // wystawianie ocen
@@ -203,6 +271,22 @@ class PartialGradeTest extends IntegrationTest {
                 .content("""
                         {"name": "%s", "weightPercent": %s}
                         """.formatted(name, weight)));
+    }
+
+    private ResultActions editItem(String token, String itemId, String name, String weight, String plannedDate)
+            throws Exception {
+        String date = plannedDate == null ? "null" : "\"" + plannedDate + "\"";
+        return mvc.perform(put("/api/lecturer/groups/{g}/assessment-items/{id}", group.getId(), itemId)
+                .header(AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"name": "%s", "weightPercent": %s, "plannedDate": %s}
+                        """.formatted(name, weight, date)));
+    }
+
+    private ResultActions deleteItem(String token, String itemId) throws Exception {
+        return mvc.perform(delete("/api/lecturer/groups/{g}/assessment-items/{id}", group.getId(), itemId)
+                .header(AUTHORIZATION, bearer(token)));
     }
 
     private ResultActions issue(String token, ClassGroup g, String enrollmentId, String itemId, String gradeValueId)

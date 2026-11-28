@@ -1,5 +1,6 @@
 package pl.tokstudiow.api.announcements;
 
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -61,4 +62,8 @@ public interface AnnouncementRepository extends JpaRepository<Announcement, UUID
     /** Administrator widzi wszystkie (moderacja). */
     @Query(FETCH + "order by a.createdAt desc")
     List<Announcement> findAllForAdmin(Pageable page);
+
+    @Modifying
+    @Query("delete from Announcement a where a.classGroup.id = :classGroupId")
+    int deleteByGroup(@Param("classGroupId") UUID classGroupId);
 }

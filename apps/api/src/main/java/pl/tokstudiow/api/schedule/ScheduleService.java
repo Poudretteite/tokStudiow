@@ -131,6 +131,39 @@ public class ScheduleService {
                 .anyMatch(e -> groupSlots.stream().anyMatch(slot -> slot.overlaps(e.slot())));
     }
 
+    /**
+     * Kolizje terminów grupy z planem innego prowadzącego – sprawdzane przed zmianą prowadzącego grupy,
+     * żeby nie dało się obejść kontroli planu przez edycję zamiast dodawania terminu.
+     */
+    @Transactional(readOnly = true)
+    public List<ScheduleConflict> lecturerConflicts(ClassGroup group, UUID lecturerId) {
+        List<ScheduleEntry> own = entries.findForGroup(group.getId());
+        if (own.isEmpty()) {
+            return List.of();
+        }
+        List<ScheduleConflict> found = new ArrayList<>();
+        for (ScheduleEntry other : entries.findForLecturer(group.getAcademicTerm().getId(), lecturerId)) {
+            if (other.getClassGroup().getId().equals(group.getId())) {
+                continue;
+            }
+            if (own.stream().anyMatch(e -> e.slot().overlaps(other.slot()))) {
+                found.add(new ScheduleConflict(ScheduleConflict.Type.LECTURER, ScheduleEntryResponse.from(other), null));
+            }
+        }
+        return found;
+    }
+
+    /** Większy limit miejsc musi zmieścić się w salach, w których grupa ma już zajęcia. */
+    @Transactional(readOnly = true)
+    public void requireRoomsFit(ClassGroup group, int capacity) {
+        boolean tooSmall = entries.findForGroup(group.getId()).stream()
+                .map(ScheduleEntry::getRoom)
+                .anyMatch(room -> room.getCapacity() != null && room.getCapacity() < capacity);
+        if (tooSmall) {
+            throw new BusinessRuleException("Room is too small for this group");
+        }
+    }
+
     // student i prowadzący
 
     @Transactional(readOnly = true)

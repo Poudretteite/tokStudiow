@@ -36,6 +36,26 @@ public class ClassGroupController {
         return groupService.getForMyFaculty(groupId);
     }
 
+    @PutMapping("/api/dean-office/groups/{groupId}")
+    @PreAuthorize("hasRole('DEAN_OFFICE')")
+    public ClassGroupResponse update(@PathVariable UUID groupId, @Valid @RequestBody UpdateClassGroupRequest request) {
+        return groupService.update(groupId, request);
+    }
+
+    @DeleteMapping("/api/dean-office/groups/{groupId}")
+    @PreAuthorize("hasRole('DEAN_OFFICE')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID groupId) {
+        groupService.delete(groupId);
+    }
+
+    @DeleteMapping("/api/dean-office/groups/{groupId}/enrollments/{enrollmentId}")
+    @PreAuthorize("hasRole('DEAN_OFFICE')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unenroll(@PathVariable UUID groupId, @PathVariable UUID enrollmentId) {
+        groupService.unenroll(groupId, enrollmentId);
+    }
+
     @PostMapping("/api/dean-office/groups/{groupId}/enrollments/batch")
     @PreAuthorize("hasRole('DEAN_OFFICE')")
     @ResponseStatus(HttpStatus.CREATED)

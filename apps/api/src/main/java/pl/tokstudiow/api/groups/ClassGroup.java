@@ -58,6 +58,13 @@ public class ClassGroup {
         this.capacity = capacity;
     }
 
+    /** Zmiana przez dziekanat: prowadzący, numer i limit miejsc (przedmiot i semestr zostają). */
+    public void update(LecturerProfile lecturer, short groupNumber, @Nullable Short capacity) {
+        this.lecturer = lecturer;
+        this.groupNumber = groupNumber;
+        this.capacity = capacity;
+    }
+
     public UUID getId() { return id; }
     public CourseComponent getCourseComponent() { return courseComponent; }
     public AcademicTerm getAcademicTerm() { return academicTerm; }
