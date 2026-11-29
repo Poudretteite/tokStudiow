@@ -6,6 +6,7 @@ import { Panel } from '../../components/Panel.tsx';
 import { QueryState } from '../../components/QueryState.tsx';
 import { Alert } from '../../components/ui/Alert.tsx';
 import { Button } from '../../components/ui/Button.tsx';
+import { Dialog } from '../../components/ui/Dialog.tsx';
 import { Table, Td, Th, Tr } from '../../components/ui/Table.tsx';
 import { TextField } from '../../components/ui/TextField.tsx';
 import { errorMessage } from '../../i18n/errors.ts';
@@ -88,6 +89,7 @@ function AttendanceSheet({ groupId, students, sessions, records, sessionsKey, re
     const [editingId, setEditingId] = useState<string | null>(null);
     const [drafts, setDrafts] = useState<Record<string, AttendanceStatus>>({});
     const [notice, setNotice] = useState<string | null>(null);
+    const [managing, setManaging] = useState<ClassSession | null>(null);
     const cells = useRef<(HTMLButtonElement | null)[]>([]);
     const saveButton = useRef<HTMLButtonElement>(null);
 
@@ -207,9 +209,27 @@ function AttendanceSheet({ groupId, students, sessions, records, sessionsKey, re
                             <tr>
                                 <Th className="sticky left-0 z-10">Student</Th>
                                 {sessions.map((session) => (
-                                    <Th key={session.id} className="text-center">
-                                        <div title={formatDate(session.date)}>{session.date.slice(8, 10)}.{session.date.slice(5, 7)}</div>
-                                        <div className="text-xs font-normal text-muted">{formatTime(session.startTime)}</div>
+                                    <Th key={session.id} className={`text-center ${session.cancelled ? 'bg-page text-muted' : ''}`}>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setNotice(null);
+                                                setManaging(session);
+                                            }}
+                                            disabled={editingId !== null}
+                                            title="Odwołaj, przywróć lub usuń zajęcia"
+                                            aria-label={`Zajęcia ${formatDate(session.date)}, ${formatTime(session.startTime)}: odwołaj, przywróć lub usuń`}
+                                            className="group mx-auto block rounded-sm px-1 focus-visible:outline-2 focus-visible:outline-navy"
+                                        >
+                                            <div
+                                                className={`underline decoration-dotted underline-offset-4 group-hover:decoration-solid group-disabled:no-underline ${
+                                                    session.cancelled ? 'line-through' : ''
+                                                }`}
+                                            >
+                                                {session.date.slice(8, 10)}.{session.date.slice(5, 7)}
+                                            </div>
+                                            <div className="text-xs font-normal text-muted">{formatTime(session.startTime)}</div>
+                                        </button>
                                         {session.id === editingId ? (
                                             <div className="mt-1 text-xs font-normal text-navy">edycja</div>
                                         ) : session.cancelled ? (
@@ -269,7 +289,7 @@ function AttendanceSheet({ groupId, students, sessions, records, sessionsKey, re
                                             }
                                             const status = statusOf(session.id, student.enrollmentId);
                                             return (
-                                                <Td key={session.id} className="text-center">
+                                                <Td key={session.id} className={`text-center ${session.cancelled ? 'bg-page' : ''}`}>
                                                     {status ? (
                                                         <span
                                                             title={ATTENDANCE_LABELS[status]}
@@ -314,9 +334,106 @@ function AttendanceSheet({ groupId, students, sessions, records, sessionsKey, re
                             </div>
                         )}
                     </Panel>
+                    {!editing && (
+                        <p className="text-sm text-muted">
+                            Kliknij datę zajęć, aby je odwołać albo usunąć, jeśli dodano je przez pomyłkę.
+                        </p>
+                    )}
                 </form>
             )}
+
+            {managing && (
+                <SessionDialog
+                    session={managing}
+                    hasRecords={records.some((r) => r.sessionId === managing.id)}
+                    onClose={() => setManaging(null)}
+                    onDone={async (message) => {
+                        await queryClient.invalidateQueries({ queryKey: sessionsKey });
+                        setManaging(null);
+                        setNotice(message);
+                    }}
+                />
+            )}
         </div>
+    );
+}
+
+interface SessionDialogProps {
+    session: ClassSession;
+    hasRecords: boolean;
+    onClose: () => void;
+    onDone: (message: string) => Promise<void>;
+}
+
+/** Odwołanie, przywrócenie albo usunięcie zajęć – tylko dopóki nie ma do nich listy obecności. */
+function SessionDialog({ session, hasRecords, onClose, onDone }: SessionDialogProps) {
+    const id = encodeURIComponent(session.id);
+    const when = `${formatDate(session.date)}, ${formatTime(session.startTime)}–${formatTime(session.endTime)}`;
+
+    const toggle = useMutation({
+        mutationFn: () =>
+            api<ClassSession>(`/api/lecturer/sessions/${id}/${session.cancelled ? 'restore' : 'cancel'}`, { method: 'POST' }),
+        onSuccess: () => onDone(session.cancelled ? `Przywrócono zajęcia z ${when}.` : `Odwołano zajęcia z ${when}.`),
+    });
+    const remove = useMutation({
+        mutationFn: () => api(`/api/lecturer/sessions/${id}`, { method: 'DELETE' }),
+        onSuccess: () => onDone(`Usunięto zajęcia z ${when}.`),
+    });
+    const error = toggle.error ?? remove.error;
+
+    return (
+        <Dialog open onClose={onClose} title={`Zajęcia ${when}`}>
+            <div className="flex flex-col gap-4">
+                {hasRecords ? (
+                    <p>
+                        Do tych zajęć jest już lista obecności, więc nie można ich odwołać ani usunąć. Obecność możesz
+                        poprawić przyciskiem „Edytuj” w kolumnie zajęć.
+                    </p>
+                ) : session.cancelled ? (
+                    <p>
+                        Zajęcia są odwołane. Po przywróceniu znów można na nich sprawdzić obecność. Jeśli dodano je
+                        przez pomyłkę, usuń je.
+                    </p>
+                ) : (
+                    <p>
+                        Odwołane zajęcia zostają w tabeli jako szara kolumna i nie liczą się do frekwencji. Jeśli dodano
+                        je przez pomyłkę, usuń je.
+                    </p>
+                )}
+                {error && <Alert>{errorMessage(error)}</Alert>}
+                <div className="flex flex-wrap justify-end gap-2">
+                    {hasRecords ? (
+                        <Button type="button" autoFocus onClick={onClose}>
+                            Zamknij
+                        </Button>
+                    ) : (
+                        <>
+                            <Button type="button" variant="secondary" onClick={onClose}>
+                                Anuluj
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                loading={remove.isPending}
+                                disabled={toggle.isPending}
+                                onClick={() => remove.mutate()}
+                            >
+                                Usuń zajęcia
+                            </Button>
+                            <Button
+                                type="button"
+                                autoFocus
+                                loading={toggle.isPending}
+                                disabled={remove.isPending}
+                                onClick={() => toggle.mutate()}
+                            >
+                                {session.cancelled ? 'Przywróć zajęcia' : 'Odwołaj zajęcia'}
+                            </Button>
+                        </>
+                    )}
+                </div>
+            </div>
+        </Dialog>
     );
 }
 

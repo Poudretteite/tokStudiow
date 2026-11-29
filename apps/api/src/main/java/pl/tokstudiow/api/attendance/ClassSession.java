@@ -61,6 +61,14 @@ public class ClassSession {
         this.endTime = endTime;
     }
 
+    public void cancel() {
+        this.cancelled = true;
+    }
+
+    public void restore() {
+        this.cancelled = false;
+    }
+
     public UUID getId() { return id; }
     public ClassGroup getClassGroup() { return classGroup; }
     public @Nullable Room getRoom() { return room; }

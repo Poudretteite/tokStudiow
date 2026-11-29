@@ -173,6 +173,27 @@ public class UserManagementService {
         audit.record(AUDIT_ENTITY, userId, AuditAction.UPDATE, before, snapshot(user, null, null));
     }
 
+    /**
+     * Przywraca dostęp do konta. Hasło zostaje bez zmian, a sesje sprzed blokady nie wracają –
+     * ich refresh tokeny unieważniono przy dezaktywacji. Gdy hasło mogło wyciec, administrator
+     * dodatkowo je resetuje.
+     */
+    @Transactional
+    public void activate(UUID userId, UUID actingAdminId) {
+        if (userId.equals(actingAdminId)) {
+            throw new BusinessRuleException("You cannot activate your own account");
+        }
+        User user = users.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User not found"));
+        if (user.isActive()) {
+            return;
+        }
+
+        Map<String, Object> before = snapshot(user, null, null);
+        user.activate();
+        audit.record(AUDIT_ENTITY, userId, AuditAction.UPDATE, before, snapshot(user, null, null));
+    }
+
     /** Pola zapisywane w dzienniku – jawna lista, nigdy hash hasła. */
     private static Map<String, Object> snapshot(User user, @Nullable String albumNumber, @Nullable UUID facultyId) {
         Map<String, Object> snapshot = new LinkedHashMap<>();
