@@ -89,6 +89,19 @@ const MESSAGES: Record<string, string> = {
     'Group has enrolled students': 'W grupie są zapisani studenci – najpierw ich wypisz.',
     'Student already has grades in this group': 'Ten student ma już oceny w tej grupie, więc nie można go wypisać.',
     'Lecturer not found': 'Nie znaleziono prowadzącego.',
+    'End date must be after start date': 'Koniec semestru musi przypadać po jego początku.',
+    'Retake session cannot end before the exam session': 'Sesja poprawkowa nie może skończyć się przed sesją.',
+    'Academic term with this name already exists': 'Semestr o tej nazwie już istnieje.',
+    'Academic term overlaps an existing term': 'Daty nachodzą na inny semestr.',
+    'Academic term not found': 'Nie znaleziono semestru.',
+    'Term dates cannot change once the term has groups':
+        'W semestrze są już grupy, więc jego początku i końca nie można zmienić – od nich liczą się tygodnie A/B planu. Nazwę i terminy sesji możesz poprawić.',
+    'Current academic term cannot be deleted': 'Nie można usunąć bieżącego semestru – najpierw ustaw inny jako bieżący.',
+    'Academic term has groups': 'W semestrze są grupy zajęciowe, więc nie można go usunąć.',
+    'Room already exists in this building': 'W tym budynku jest już sala o tym numerze.',
+    'Room is too small for groups scheduled in it':
+        'Nowa liczba miejsc jest mniejsza niż limit albo liczba zapisanych w grupie, która ma w tej sali zajęcia.',
+    'Room is used in the schedule': 'Sala jest w planie zajęć lub w dzienniku obecności, więc nie można jej usunąć.',
     'Data conflict': 'Ktoś zmienił te dane w międzyczasie. Odśwież stronę i spróbuj ponownie.',
 };
 

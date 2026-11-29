@@ -29,6 +29,7 @@ const NAVIGATION: Record<Role, { label: string; to: string }[]> = {
         { label: 'Strona główna', to: '/' },
         { label: 'Ogłoszenia', to: '/announcements' },
         { label: 'Użytkownicy', to: '/admin/users' },
+        { label: 'Uczelnia', to: '/admin/university' },
         { label: 'Dziennik zdarzeń', to: '/admin/audit' },
     ],
 };
