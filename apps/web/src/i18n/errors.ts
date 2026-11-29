@@ -24,6 +24,8 @@ const MESSAGES: Record<string, string> = {
     'Data was changed in the meantime': 'Ktoś zmienił te dane w międzyczasie. Odśwież stronę i spróbuj ponownie.',
     'Session not found': 'Nie znaleziono zajęć.',
     'Cannot record attendance for a cancelled session': 'Nie można wpisać obecności na odwołanych zajęciach.',
+    'Session already has attendance records':
+        'Do tych zajęć jest już lista obecności – nie można ich odwołać ani usunąć.',
     'Only active students can be enrolled': 'Zapisać można tylko aktywnych studentów.',
     "Course does not belong to the student's field of study": 'Przedmiot nie należy do kierunku studenta.',
     'Student is already enrolled in this group': 'Ten student jest już zapisany do tej grupy.',
@@ -46,6 +48,7 @@ const MESSAGES: Record<string, string> = {
     'Faculty not found': 'Nie znaleziono wydziału.',
     'User not found': 'Nie znaleziono użytkownika.',
     'You cannot deactivate your own account': 'Nie możesz zablokować własnego konta.',
+    'You cannot activate your own account': 'Nie możesz odblokować własnego konta.',
     'Student not found': 'Nie znaleziono konta studenta.',
     'Field of study not found': 'Nie znaleziono kierunku.',
     'Student is already enrolled in this field of study': 'Ten student studiuje już na tym kierunku.',

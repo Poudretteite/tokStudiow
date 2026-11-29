@@ -41,4 +41,6 @@ public interface AttendanceRepository extends JpaRepository<Attendance, UUID> {
     @Modifying
     @Query("delete from Attendance a where a.groupEnrollment.id = :enrollmentId")
     int deleteByEnrollment(@Param("enrollmentId") UUID enrollmentId);
+
+    boolean existsByClassSessionId(UUID classSessionId);
 }

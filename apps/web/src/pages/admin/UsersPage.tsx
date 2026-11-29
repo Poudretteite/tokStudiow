@@ -46,7 +46,7 @@ export function UsersPage() {
     const faculties = useQuery({ queryKey: ['faculties'], queryFn: () => api<Faculty[]>('/api/faculties') });
     const [search, setSearch] = useState('');
     const [role, setRole] = useState<Role | ''>('');
-    const [deactivating, setDeactivating] = useState<AdminUser | null>(null);
+    const [access, setAccess] = useState<{ user: AdminUser; block: boolean } | null>(null);
     const [resetting, setResetting] = useState<AdminUser | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
 
@@ -140,17 +140,17 @@ export function UsersPage() {
                                                             Nowe hasło
                                                         </Button>
                                                     )}
-                                                    {u.active && u.id !== me?.id && (
+                                                    {u.id !== me?.id && (
                                                         <Button
                                                             type="button"
                                                             variant="secondary"
                                                             className="px-3 py-1 text-sm"
                                                             onClick={() => {
                                                                 setNotice(null);
-                                                                setDeactivating(u);
+                                                                setAccess({ user: u, block: u.active });
                                                             }}
                                                         >
-                                                            Zablokuj
+                                                            {u.active ? 'Zablokuj' : 'Odblokuj'}
                                                         </Button>
                                                     )}
                                                 </Td>
@@ -173,11 +173,14 @@ export function UsersPage() {
                     onDone={() => queryClient.invalidateQueries({ queryKey: USERS_KEY })}
                 />
             )}
-            {deactivating && (
-                <DeactivateDialog
-                    user={deactivating}
-                    onClose={() => setDeactivating(null)}
-                    onDone={() => setNotice(`Zablokowano konto: ${deactivating.email}.`)}
+            {access && (
+                <AccessDialog
+                    user={access.user}
+                    block={access.block}
+                    onClose={() => setAccess(null)}
+                    onDone={() =>
+                        setNotice(`${access.block ? 'Zablokowano' : 'Odblokowano'} konto: ${access.user.email}.`)
+                    }
                 />
             )}
         </>
@@ -362,12 +365,20 @@ function NewUserForm({ faculties }: { faculties: Faculty[] }) {
     );
 }
 
-// ---------- blokada konta ----------
+// ---------- blokada i odblokowanie konta ----------
 
-function DeactivateDialog({ user, onClose, onDone }: { user: AdminUser; onClose: () => void; onDone: () => void }) {
+interface AccessDialogProps {
+    user: AdminUser;
+    block: boolean;
+    onClose: () => void;
+    onDone: () => void;
+}
+
+function AccessDialog({ user, block, onClose, onDone }: AccessDialogProps) {
     const queryClient = useQueryClient();
-    const deactivate = useMutation({
-        mutationFn: () => api(`/api/admin/users/${encodeURIComponent(user.id)}/deactivate`, { method: 'POST' }),
+    const change = useMutation({
+        mutationFn: () =>
+            api(`/api/admin/users/${encodeURIComponent(user.id)}/${block ? 'deactivate' : 'activate'}`, { method: 'POST' }),
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: USERS_KEY });
             onDone();
@@ -376,26 +387,27 @@ function DeactivateDialog({ user, onClose, onDone }: { user: AdminUser; onClose:
     });
 
     return (
-        <Dialog open onClose={onClose} title="Blokada konta">
+        <Dialog open onClose={onClose} title={block ? 'Blokada konta' : 'Odblokowanie konta'}>
             <div className="flex flex-col gap-4">
                 <p>
-                    Zablokować konto{' '}
+                    {block ? 'Zablokować' : 'Odblokować'} konto{' '}
                     <strong>
                         {user.firstName} {user.lastName}
                     </strong>{' '}
                     ({user.email})?
                 </p>
                 <p className="text-sm text-muted">
-                    Użytkownik nie zaloguje się ponownie, a jego aktywne sesje zostaną natychmiast zakończone na wszystkich
-                    urządzeniach. Dane i oceny pozostają w systemie.
+                    {block
+                        ? 'Użytkownik nie zaloguje się ponownie, a jego aktywne sesje zostaną natychmiast zakończone na wszystkich urządzeniach. Dane i oceny pozostają w systemie.'
+                        : 'Użytkownik zaloguje się dotychczasowym hasłem; sesje sprzed blokady nie wrócą. Jeśli hasło mogło trafić w niepowołane ręce, nadaj mu potem nowe.'}
                 </p>
-                {deactivate.isError && <Alert>{errorMessage(deactivate.error)}</Alert>}
+                {change.isError && <Alert>{errorMessage(change.error)}</Alert>}
                 <div className="flex justify-end gap-2">
                     <Button type="button" variant="secondary" onClick={onClose}>
                         Anuluj
                     </Button>
-                    <Button type="button" autoFocus loading={deactivate.isPending} onClick={() => deactivate.mutate()}>
-                        Zablokuj konto
+                    <Button type="button" autoFocus loading={change.isPending} onClick={() => change.mutate()}>
+                        {block ? 'Zablokuj konto' : 'Odblokuj konto'}
                     </Button>
                 </div>
             </div>

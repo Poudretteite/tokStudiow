@@ -43,4 +43,10 @@ public class AdminUserController {
     public void deactivate(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
         userManagement.deactivate(id, UUID.fromString(jwt.getSubject()));
     }
+
+    @PostMapping("/{id}/activate")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void activate(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
+        userManagement.activate(id, UUID.fromString(jwt.getSubject()));
+    }
 }

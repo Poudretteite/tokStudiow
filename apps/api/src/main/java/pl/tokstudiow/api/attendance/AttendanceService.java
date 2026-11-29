@@ -5,6 +5,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
+import pl.tokstudiow.api.common.ConflictException;
 import pl.tokstudiow.api.common.CurrentUser;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.groups.ClassGroup;
@@ -67,13 +68,7 @@ public class AttendanceService {
 
         ClassSession session = sessions.save(new ClassSession(
                 group, room, request.date(), request.startTime(), request.endTime()));
-
-        Map<String, Object> snapshot = new LinkedHashMap<>();
-        snapshot.put("classGroupId", groupId.toString());
-        snapshot.put("date", session.getDate().toString());
-        snapshot.put("startTime", session.getStartTime().toString());
-        snapshot.put("endTime", session.getEndTime().toString());
-        audit.record("class_session", session.getId(), AuditAction.CREATE, null, snapshot);
+        audit.record("class_session", session.getId(), AuditAction.CREATE, null, snapshot(session));
 
         return SessionResponse.from(session);
     }
@@ -86,13 +81,47 @@ public class AttendanceService {
                 .toList();
     }
 
+    /**
+     * Odwołanie albo przywrócenie zajęć. Odwołać można tylko zajęcia bez wpisanej obecności –
+     * inaczej lista znikałaby studentom z frekwencji bez śladu, kto był obecny.
+     */
+    @Transactional
+    public SessionResponse setCancelled(UUID sessionId, boolean cancelled) {
+        ClassSession session = lockedMySession(sessionId);
+        if (session.isCancelled() == cancelled) {
+            return SessionResponse.from(session);
+        }
+        if (cancelled && attendance.existsByClassSessionId(sessionId)) {
+            throw new ConflictException("Session already has attendance records");
+        }
+
+        Map<String, Object> before = snapshot(session);
+        if (cancelled) {
+            session.cancel();
+        } else {
+            session.restore();
+        }
+        audit.record("class_session", sessionId, AuditAction.UPDATE, before, snapshot(session));
+        return SessionResponse.from(session);
+    }
+
+    /** Usuwa zajęcia dodane przez pomyłkę – tylko gdy nie ma do nich listy obecności. */
+    @Transactional
+    public void deleteSession(UUID sessionId) {
+        ClassSession session = lockedMySession(sessionId);
+        if (attendance.existsByClassSessionId(sessionId)) {
+            throw new ConflictException("Session already has attendance records");
+        }
+        Map<String, Object> before = snapshot(session);
+        sessions.delete(session);
+        audit.record("class_session", sessionId, AuditAction.DELETE, before, null);
+    }
+
     // obecności
 
     @Transactional
     public List<AttendanceResponse> record(UUID sessionId, RecordAttendanceRequest request) {
-        ClassSession session = sessions.findByIdForUpdate(sessionId)
-                .filter(this::isMySession)
-                .orElseThrow(AttendanceService::sessionNotFound);
+        ClassSession session = lockedMySession(sessionId);
         if (session.isCancelled()) {
             throw new BusinessRuleException("Cannot record attendance for a cancelled session");
         }
@@ -173,12 +202,29 @@ public class AttendanceService {
                 .orElseThrow(AttendanceService::sessionNotFound);
     }
 
+    /** Blokada wiersza: odwołanie i zapis listy obecności tych samych zajęć nie przeplotą się. */
+    private ClassSession lockedMySession(UUID sessionId) {
+        return sessions.findByIdForUpdate(sessionId)
+                .filter(this::isMySession)
+                .orElseThrow(AttendanceService::sessionNotFound);
+    }
+
     private boolean isMySession(ClassSession session) {
         return session.getClassGroup().getLecturer().getUserId().equals(CurrentUser.id());
     }
 
     private static NotFoundException sessionNotFound() {
         return new NotFoundException("Session not found");
+    }
+
+    private static Map<String, Object> snapshot(ClassSession session) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("classGroupId", session.getClassGroup().getId().toString());
+        snapshot.put("date", session.getDate().toString());
+        snapshot.put("startTime", session.getStartTime().toString());
+        snapshot.put("endTime", session.getEndTime().toString());
+        snapshot.put("cancelled", session.isCancelled());
+        return snapshot;
     }
 
     private static Map<String, Object> snapshot(Attendance record) {

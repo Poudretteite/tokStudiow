@@ -15,6 +15,7 @@ import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -75,6 +76,58 @@ class AttendanceTest extends IntegrationTest {
     @Test
     void endTimeBeforeStartTimeIsRejected() throws Exception {
         createSession(lecturerToken, LAST_WEEK, "11:45", "10:15").andExpect(status().isBadRequest());
+    }
+
+    // odwołanie i usunięcie zajęć
+
+    @Test
+    void cancelledSessionBlocksAttendanceUntilRestored() throws Exception {
+        String sessionId = idOf(createSession(lecturerToken, LAST_WEEK, "10:15", "11:45"));
+
+        sessionAction(lecturerToken, sessionId, "cancel")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelled").value(true));
+        record(lecturerToken, sessionId, entry(anna, "PRESENT")).andExpect(status().isBadRequest());
+
+        sessionAction(lecturerToken, sessionId, "restore")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cancelled").value(false));
+        record(lecturerToken, sessionId, entry(anna, "PRESENT")).andExpect(status().isOk());
+
+        createUser("Ada", "Admin", "admin@test.pl", Role.ADMIN);
+        auditHistory("class_session", sessionId, tokenFor("admin@test.pl"))
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].oldValue.cancelled").value(true))
+                .andExpect(jsonPath("$[0].newValue.cancelled").value(false));
+    }
+
+    @Test
+    void sessionWithAttendanceCannotBeCancelledOrDeleted() throws Exception {
+        String sessionId = idOf(createSession(lecturerToken, LAST_WEEK, "10:15", "11:45"));
+        record(lecturerToken, sessionId, entry(anna, "PRESENT"));
+
+        sessionAction(lecturerToken, sessionId, "cancel").andExpect(status().isConflict());
+        deleteSession(lecturerToken, sessionId).andExpect(status().isConflict());
+    }
+
+    @Test
+    void lecturerDeletesSessionAddedByMistake() throws Exception {
+        String sessionId = idOf(createSession(lecturerToken, NEXT_WEEK, "10:15", "11:45"));
+
+        deleteSession(lecturerToken, sessionId).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/lecturer/groups/{id}/sessions", group.getId())
+                        .header(AUTHORIZATION, bearer(lecturerToken)))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void otherLecturerCannotCancelOrDeleteSession() throws Exception {
+        String sessionId = idOf(createSession(lecturerToken, LAST_WEEK, "10:15", "11:45"));
+
+        sessionAction(otherLecturerToken, sessionId, "cancel").andExpect(status().isNotFound());
+        deleteSession(otherLecturerToken, sessionId).andExpect(status().isNotFound());
+        sessionAction(annaToken, sessionId, "cancel").andExpect(status().isForbidden());
     }
 
     // obecności
@@ -190,6 +243,16 @@ class AttendanceTest extends IntegrationTest {
                 .content("""
                         {"entries": [%s]}
                         """.formatted(String.join(",", entries))));
+    }
+
+    private ResultActions sessionAction(String token, String sessionId, String action) throws Exception {
+        return mvc.perform(post("/api/lecturer/sessions/{id}/" + action, sessionId)
+                .header(AUTHORIZATION, bearer(token)));
+    }
+
+    private ResultActions deleteSession(String token, String sessionId) throws Exception {
+        return mvc.perform(delete("/api/lecturer/sessions/{id}", sessionId)
+                .header(AUTHORIZATION, bearer(token)));
     }
 
     private ResultActions groupAttendance(String token) throws Exception {

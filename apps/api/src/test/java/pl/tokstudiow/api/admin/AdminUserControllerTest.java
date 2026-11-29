@@ -109,6 +109,43 @@ class AdminUserControllerTest extends IntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    // przywrócenie dostępu
+
+    @Test
+    void reactivatedUserCanLogInButOldSessionsStayRevoked() throws Exception {
+        String annaRefresh = JsonPath.read(
+                login("anna@test.pl", PASSWORD).andReturn().getResponse().getContentAsString(),
+                "$.refreshToken");
+        String annaId = users.findByEmailIgnoreCase("anna@test.pl").orElseThrow().getId().toString();
+        String adminToken = tokenFor("admin@test.pl");
+
+        mvc.perform(post("/api/admin/users/{id}/deactivate", annaId).header(AUTHORIZATION, bearer(adminToken)))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/admin/users/{id}/activate", annaId).header(AUTHORIZATION, bearer(adminToken)))
+                .andExpect(status().isNoContent());
+
+        login("anna@test.pl", PASSWORD).andExpect(status().isOk());
+        mvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\": \"" + annaRefresh + "\"}"))
+                .andExpect(status().isUnauthorized());
+        auditHistory("user", annaId, adminToken)
+                .andExpect(jsonPath("$[0].oldValue.active").value(false))
+                .andExpect(jsonPath("$[0].newValue.active").value(true));
+    }
+
+    @Test
+    void onlyAdminCanActivateAndNotOwnAccount() throws Exception {
+        String annaId = users.findByEmailIgnoreCase("anna@test.pl").orElseThrow().getId().toString();
+
+        mvc.perform(post("/api/admin/users/{id}/activate", admin.getId())
+                        .header(AUTHORIZATION, bearer(tokenFor("admin@test.pl"))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/admin/users/{id}/activate", annaId)
+                        .header(AUTHORIZATION, bearer(tokenFor("anna@test.pl"))))
+                .andExpect(status().isForbidden());
+    }
+
     // pomocnicze
 
     private ResultActions createUserViaApi(String token, String body) throws Exception {

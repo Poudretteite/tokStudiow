@@ -30,6 +30,25 @@ public class AttendanceController {
         return attendanceService.listSessions(groupId);
     }
 
+    @PostMapping("/api/lecturer/sessions/{sessionId}/cancel")
+    @PreAuthorize("hasRole('LECTURER')")
+    public SessionResponse cancelSession(@PathVariable UUID sessionId) {
+        return attendanceService.setCancelled(sessionId, true);
+    }
+
+    @PostMapping("/api/lecturer/sessions/{sessionId}/restore")
+    @PreAuthorize("hasRole('LECTURER')")
+    public SessionResponse restoreSession(@PathVariable UUID sessionId) {
+        return attendanceService.setCancelled(sessionId, false);
+    }
+
+    @DeleteMapping("/api/lecturer/sessions/{sessionId}")
+    @PreAuthorize("hasRole('LECTURER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteSession(@PathVariable UUID sessionId) {
+        attendanceService.deleteSession(sessionId);
+    }
+
     @PutMapping("/api/lecturer/sessions/{sessionId}/attendance")
     @PreAuthorize("hasRole('LECTURER')")
     public List<AttendanceResponse> record(@PathVariable UUID sessionId,
