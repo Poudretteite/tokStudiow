@@ -87,4 +87,18 @@ public interface ScheduleEntryRepository extends JpaRepository<ScheduleEntry, UU
     @Modifying
     @Query("delete from ScheduleEntry s where s.classGroup.id = :classGroupId")
     int deleteByGroup(@Param("classGroupId") UUID classGroupId);
+
+    boolean existsByRoomId(UUID roomId);
+
+    @Query("select distinct s.classGroup.academicTerm.id from ScheduleEntry s where s.room.id = :roomId")
+    List<UUID> findTermIdsForRoom(@Param("roomId") UUID roomId);
+
+    /** Czy któraś grupa z zajęciami w tej sali ma więcej miejsc albo zapisanych osób niż podana pojemność. */
+    @Query("""
+            select count(s) > 0 from ScheduleEntry s join s.classGroup g
+            where s.room.id = :roomId
+              and (coalesce(g.capacity, 0) > :capacity
+                   or (select count(e) from GroupEnrollment e where e.classGroup = g) > :capacity)
+            """)
+    boolean anyGroupLargerThan(@Param("roomId") UUID roomId, @Param("capacity") int capacity);
 }

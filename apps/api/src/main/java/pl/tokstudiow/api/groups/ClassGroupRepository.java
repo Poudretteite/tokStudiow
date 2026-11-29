@@ -71,4 +71,6 @@ public interface ClassGroupRepository extends JpaRepository<ClassGroup, UUID> {
             """)
     List<ClassGroup> findForFaculty(@Param("facultyId") UUID facultyId,
                                     @Param("academicTermId") UUID academicTermId);
+
+    boolean existsByAcademicTermId(UUID academicTermId);
 }

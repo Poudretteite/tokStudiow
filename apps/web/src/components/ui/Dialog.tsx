@@ -4,6 +4,8 @@ interface Props {
     open: boolean;
     onClose: () => void;
     title: string;
+    /** szersze okno na formularze z kilkoma polami w rzędzie */
+    wide?: boolean;
     children: ReactNode;
 }
 
@@ -11,7 +13,7 @@ interface Props {
  * Okno modalne na natywnym <dialog>: przeglądarka sama zatrzymuje fokus w oknie,
  * zamyka je klawiszem Esc i blokuje resztę strony.
  */
-export function Dialog({ open, onClose, title, children }: Props) {
+export function Dialog({ open, onClose, title, wide = false, children }: Props) {
     const ref = useRef<HTMLDialogElement>(null);
 
     useEffect(() => {
@@ -31,7 +33,7 @@ export function Dialog({ open, onClose, title, children }: Props) {
             ref={ref}
             onClose={onClose}
             aria-labelledby="dialog-title"
-            className="m-auto w-[calc(100%-2rem)] max-w-md border border-line bg-white p-0 text-ink backdrop:bg-ink/40"
+            className={`m-auto w-[calc(100%-2rem)] ${wide ? 'max-w-2xl' : 'max-w-md'} border border-line bg-white p-0 text-ink backdrop:bg-ink/40`}
         >
             <h2 id="dialog-title" className="border-b border-line bg-panel-head px-4 py-2.5 font-semibold">
                 {title}

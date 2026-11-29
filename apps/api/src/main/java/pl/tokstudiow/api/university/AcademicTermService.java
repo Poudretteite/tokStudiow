@@ -7,6 +7,7 @@ import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
 import pl.tokstudiow.api.common.ConflictException;
 import pl.tokstudiow.api.common.NotFoundException;
+import pl.tokstudiow.api.groups.ClassGroupRepository;
 
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -21,10 +22,12 @@ public class AcademicTermService {
     private static final String AUDIT_ENTITY = "academic_term";
 
     private final AcademicTermRepository terms;
+    private final ClassGroupRepository groups;
     private final AuditService audit;
 
-    public AcademicTermService(AcademicTermRepository terms, AuditService audit) {
+    public AcademicTermService(AcademicTermRepository terms, ClassGroupRepository groups, AuditService audit) {
         this.terms = terms;
+        this.groups = groups;
         this.audit = audit;
     }
 
@@ -42,29 +45,80 @@ public class AcademicTermService {
 
     @Transactional
     public AcademicTermResponse create(AcademicTermRequest request) {
-        if (!request.endDate().isAfter(request.startDate())) {
-            throw new BusinessRuleException("End date must be after start date");
-        }
-        LocalDate sessionEnd = request.examSessionEnd() == null ? request.endDate() : request.examSessionEnd();
-        if (!sessionEnd.isAfter(request.startDate()) || sessionEnd.isAfter(request.endDate())) {
-            throw new BusinessRuleException("Exam session must end within the academic term");
-        }
-        LocalDate retakeEnd = request.retakeSessionEnd() == null ? sessionEnd : request.retakeSessionEnd();
-        if (retakeEnd.isBefore(sessionEnd)) {
-            throw new BusinessRuleException("Retake session cannot end before the exam session");
-        }
+        Dates dates = Dates.of(request);
         String name = request.name().trim();
         if (terms.existsByNameIgnoreCase(name)) {
             throw new ConflictException("Academic term with this name already exists");
         }
-        if (terms.existsOverlapping(request.startDate(), request.endDate())) {
+        if (terms.existsOverlapping(dates.start(), dates.end())) {
             throw new ConflictException("Academic term overlaps an existing term");
         }
 
         AcademicTerm term = terms.save(new AcademicTerm(
-                name, request.type(), request.startDate(), request.endDate(), sessionEnd, retakeEnd));
+                name, request.type(), dates.start(), dates.end(), dates.sessionEnd(), dates.retakeEnd()));
         audit.record(AUDIT_ENTITY, term.getId(), AuditAction.CREATE, null, snapshot(term));
         return AcademicTermResponse.from(term);
+    }
+
+    /**
+     * Poprawia semestr. Nazwę, rodzaj i końce sesji można zmienić zawsze. Początku i końca semestru –
+     * tylko dopóki nie ma w nim grup: od początku liczą się tygodnie A/B planu, a zajęcia i plan
+     * sprawdzono już względem obecnych dat.
+     */
+    @Transactional
+    public AcademicTermResponse update(UUID id, AcademicTermRequest request) {
+        AcademicTerm term = terms.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("Academic term not found"));
+        Dates dates = Dates.of(request);
+        String name = request.name().trim();
+        if (terms.existsByNameIgnoreCaseAndIdNot(name, id)) {
+            throw new ConflictException("Academic term with this name already exists");
+        }
+        if (terms.existsOverlappingOther(dates.start(), dates.end(), id)) {
+            throw new ConflictException("Academic term overlaps an existing term");
+        }
+        boolean datesChanged = !dates.start().equals(term.getStartDate()) || !dates.end().equals(term.getEndDate());
+        if (datesChanged && groups.existsByAcademicTermId(id)) {
+            throw new ConflictException("Term dates cannot change once the term has groups");
+        }
+
+        Map<String, Object> before = snapshot(term);
+        term.update(name, request.type(), dates.start(), dates.end(), dates.sessionEnd(), dates.retakeEnd());
+        audit.record(AUDIT_ENTITY, id, AuditAction.UPDATE, before, snapshot(term));
+        return AcademicTermResponse.from(term);
+    }
+
+    /** Usuwa semestr dodany przez pomyłkę – pusty i nie bieżący. */
+    @Transactional
+    public void delete(UUID id) {
+        AcademicTerm term = terms.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("Academic term not found"));
+        if (term.isCurrentTerm()) {
+            throw new ConflictException("Current academic term cannot be deleted");
+        }
+        if (groups.existsByAcademicTermId(id)) {
+            throw new ConflictException("Academic term has groups");
+        }
+        audit.record(AUDIT_ENTITY, id, AuditAction.DELETE, snapshot(term), null);
+        terms.delete(term);
+    }
+
+    /** Daty z formularza po uzupełnieniu domyślnych i sprawdzeniu kolejności. */
+    private record Dates(LocalDate start, LocalDate end, LocalDate sessionEnd, LocalDate retakeEnd) {
+        static Dates of(AcademicTermRequest request) {
+            if (!request.endDate().isAfter(request.startDate())) {
+                throw new BusinessRuleException("End date must be after start date");
+            }
+            LocalDate sessionEnd = request.examSessionEnd() == null ? request.endDate() : request.examSessionEnd();
+            if (!sessionEnd.isAfter(request.startDate()) || sessionEnd.isAfter(request.endDate())) {
+                throw new BusinessRuleException("Exam session must end within the academic term");
+            }
+            LocalDate retakeEnd = request.retakeSessionEnd() == null ? sessionEnd : request.retakeSessionEnd();
+            if (retakeEnd.isBefore(sessionEnd)) {
+                throw new BusinessRuleException("Retake session cannot end before the exam session");
+            }
+            return new Dates(request.startDate(), request.endDate(), sessionEnd, retakeEnd);
+        }
     }
 
     /**

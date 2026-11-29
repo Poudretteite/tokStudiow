@@ -97,6 +97,16 @@ public class AcademicTerm {
         return !today.isAfter(retake ? retakeCorrectionDeadline() : correctionDeadline());
     }
 
+    void update(String name, TermType type, LocalDate startDate, LocalDate endDate,
+                LocalDate examSessionEnd, LocalDate retakeSessionEnd) {
+        this.name = name;
+        this.type = type;
+        this.startDate = startDate;
+        this.endDate = endDate;
+        this.examSessionEnd = examSessionEnd;
+        this.retakeSessionEnd = retakeSessionEnd;
+    }
+
     void markCurrent() {
         this.currentTerm = true;
     }

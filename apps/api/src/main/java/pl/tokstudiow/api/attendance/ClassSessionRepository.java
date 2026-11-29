@@ -23,4 +23,6 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
     @Modifying
     @Query("delete from ClassSession s where s.classGroup.id = :classGroupId")
     int deleteByGroup(@Param("classGroupId") UUID classGroupId);
+
+    boolean existsByRoomId(UUID roomId);
 }

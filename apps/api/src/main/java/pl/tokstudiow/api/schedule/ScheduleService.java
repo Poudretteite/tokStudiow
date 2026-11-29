@@ -76,7 +76,8 @@ public class ScheduleService {
     @Transactional
     public ScheduleEntryResponse add(UUID groupId, CreateScheduleEntryRequest request) {
         ClassGroup group = ownGroup(groupId);
-        Room room = rooms.findById(request.roomId()).orElseThrow(() -> new NotFoundException("Room not found"));
+        // blokada współdzielona: równoległa zmiana pojemności sali poczeka na ten zapis
+        Room room = rooms.findByIdForShare(request.roomId()).orElseThrow(() -> new NotFoundException("Room not found"));
         TimeSlot slot = new TimeSlot(request.dayOfWeek(), request.startTime(), request.endTime(), request.frequency(),
                 request.weeks());
         AcademicTerm term = group.getAcademicTerm();
@@ -151,6 +152,19 @@ public class ScheduleService {
             }
         }
         return found;
+    }
+
+    /**
+     * Mniejsza pojemność sali musi pomieścić grupy, które mają w niej zajęcia (limit miejsc i zapisanych).
+     * Blokuje plan każdego semestru z zajęciami w tej sali – równoległe zwiększenie limitu grupy
+     * albo zapis studenta poczeka. Wywołujący trzyma już blokadę wiersza sali.
+     */
+    @Transactional
+    public void requireRoomFitsScheduledGroups(UUID roomId, int capacity) {
+        entries.findTermIdsForRoom(roomId).stream().sorted().forEach(this::lockTerm);
+        if (entries.anyGroupLargerThan(roomId, capacity)) {
+            throw new BusinessRuleException("Room is too small for groups scheduled in it");
+        }
     }
 
     /** Większy limit miejsc musi zmieścić się w salach, w których grupa ma już zajęcia. */

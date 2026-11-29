@@ -32,6 +32,12 @@ public class Room {
         this.capacity = capacity;
     }
 
+    public void update(String building, String number, @Nullable Short capacity) {
+        this.building = building;
+        this.number = number;
+        this.capacity = capacity;
+    }
+
     public UUID getId() { return id; }
     public String getBuilding() { return building; }
     public String getNumber() { return number; }

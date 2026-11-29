@@ -8,8 +8,10 @@ import pl.tokstudiow.api.IntegrationTest;
 import pl.tokstudiow.api.user.Role;
 
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.hamcrest.Matchers.hasSize;
@@ -124,7 +126,102 @@ class AcademicTermTest extends IntegrationTest {
                 .andExpect(jsonPath("$[0].newValue.current").value(false));
     }
 
+    // edycja i usuwanie
+
+    @Test
+    void adminMovesSessionEndAndChangeIsAudited() throws Exception {
+        String id = idOf(termWithSession("2027-02-10"));
+
+        updateTerm(id, """
+                {"name": "2026/2027 zimowy", "type": "WINTER", "startDate": "2026-10-01",
+                 "endDate": "2027-02-20", "examSessionEnd": "2027-02-14", "retakeSessionEnd": "2027-02-28"}
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.examSessionEnd").value("2027-02-14"))
+                .andExpect(jsonPath("$.correctionDeadline").value("2027-02-16"))
+                .andExpect(jsonPath("$.retakeSessionEnd").value("2027-02-28"));
+
+        auditHistory("academic_term", id, adminToken)
+                .andExpect(jsonPath("$[0].action").value("UPDATE"))
+                .andExpect(jsonPath("$[0].oldValue.examSessionEnd").value("2027-02-10"))
+                .andExpect(jsonPath("$[0].newValue.examSessionEnd").value("2027-02-14"));
+    }
+
+    @Test
+    void termDatesAreLockedOnceTermHasGroups() throws Exception {
+        AcademicTerm term = termWithGroup();
+        String start = term.getStartDate().toString();
+        String end = term.getEndDate().toString();
+
+        updateTerm(term.getId().toString(), termJson(term.getName(), "WINTER", term.getStartDate().plusDays(7).toString(), end))
+                .andExpect(status().isConflict());
+        updateTerm(term.getId().toString(), termJson("Nowa nazwa", "WINTER", start, end))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Nowa nazwa"));
+    }
+
+    @Test
+    void editCannotOverlapOtherTermOrTakeItsName() throws Exception {
+        createTerm("2026/2027 zimowy", "WINTER", "2026-10-01", "2027-02-20");
+        String summer = idOf(createTerm("2026/2027 letni", "SUMMER", "2027-02-21", "2027-09-30"));
+
+        updateTerm(summer, termJson("2026/2027 letni", "SUMMER", "2027-02-01", "2027-09-30"))
+                .andExpect(status().isConflict());
+        updateTerm(summer, termJson("2026/2027 ZIMOWY", "SUMMER", "2027-02-21", "2027-09-30"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void onlyEmptyNonCurrentTermCanBeDeleted() throws Exception {
+        String empty = idOf(createTerm("2025/2026 zimowy", "WINTER", "2025-10-01", "2026-02-20"));
+        String current = idOf(createTerm("2025/2026 letni", "SUMMER", "2026-02-21", "2026-09-30"));
+        makeCurrent(current);
+        AcademicTerm withGroup = termWithGroup();
+
+        deleteTerm(current).andExpect(status().isConflict());
+        deleteTerm(withGroup.getId().toString()).andExpect(status().isConflict());
+        deleteTerm(empty).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/academic-terms").header(AUTHORIZATION, bearer(studentToken)))
+                .andExpect(jsonPath("$.length()").value(2));
+        auditHistory("academic_term", empty, adminToken).andExpect(jsonPath("$[0].action").value("DELETE"));
+    }
+
+    @Test
+    void studentCannotEditOrDeleteTerm() throws Exception {
+        String id = idOf(createTerm("2026/2027 zimowy", "WINTER", "2026-10-01", "2027-02-20"));
+
+        mvc.perform(put("/api/admin/academic-terms/{id}", id)
+                        .header(AUTHORIZATION, bearer(studentToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(termJson("Inna", "WINTER", "2026-10-01", "2027-02-20")))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/admin/academic-terms/{id}", id).header(AUTHORIZATION, bearer(studentToken)))
+                .andExpect(status().isForbidden());
+    }
+
     // pomocnicze
+
+    /** Trwający semestr z jedną grupą. */
+    private AcademicTerm termWithGroup() {
+        Faculty faculty = fixtures.faculty("Wydział Nauk Ścisłych i Technicznych", "WNŚiT");
+        FieldOfStudy field = fixtures.fieldOfStudy(faculty, "Informatyka");
+        CourseComponent lab = fixtures.courseComponent(field, "INF-BD", ComponentType.LAB, GradingScaleType.NUMERIC);
+        AcademicTerm term = fixtures.term();
+        fixtures.group(lab, term, fixtures.lecturer("piotr@test.pl", faculty), 1);
+        return term;
+    }
+
+    private ResultActions updateTerm(String id, String body) throws Exception {
+        return mvc.perform(put("/api/admin/academic-terms/{id}", id)
+                .header(AUTHORIZATION, bearer(adminToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private ResultActions deleteTerm(String id) throws Exception {
+        return mvc.perform(delete("/api/admin/academic-terms/{id}", id).header(AUTHORIZATION, bearer(adminToken)));
+    }
 
     private ResultActions createTerm(String name, String type, String start, String end) throws Exception {
         return mvc.perform(post("/api/admin/academic-terms")
