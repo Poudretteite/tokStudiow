@@ -98,6 +98,7 @@ interface CorrectionTarget {
 function GradeTable({ group, groupId, students, items, grades, scales, gradesKey }: GradeTableProps) {
     const queryClient = useQueryClient();
     const [activeItemId, setActiveItemId] = useState<string | null>(null);
+    const [editingItem, setEditingItem] = useState<AssessmentItem | null>(null);
     const [drafts, setDrafts] = useState<Record<string, string>>({});
     const [notice, setNotice] = useState<string | null>(null);
     const [correction, setCorrection] = useState<CorrectionTarget | null>(null);
@@ -222,14 +223,25 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
                                     {item.id === activeItemId ? (
                                         <div className="mt-1 text-xs font-normal text-navy">{gradeHint(scaleOf(item))}</div>
                                     ) : (
-                                        <button
-                                            type="button"
-                                            onClick={() => start(item.id)}
-                                            disabled={activeItemId !== null}
-                                            className="mt-1 text-xs font-semibold text-navy underline underline-offset-2 disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
-                                        >
-                                            Wpisz oceny
-                                        </button>
+                                        <div className="mt-1 flex gap-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => start(item.id)}
+                                                disabled={activeItemId !== null}
+                                                className="text-xs font-semibold text-navy underline underline-offset-2 disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
+                                            >
+                                                Wpisz oceny
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setEditingItem(item)}
+                                                disabled={activeItemId !== null}
+                                                aria-label={`Zmień element ${item.name}`}
+                                                className="text-xs font-normal text-muted underline underline-offset-2 hover:text-navy disabled:cursor-not-allowed disabled:no-underline"
+                                            >
+                                                Zmień
+                                            </button>
+                                        </div>
                                     )}
                                 </Th>
                             ))}
@@ -381,6 +393,15 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
                     gradesKey={gradesKey}
                     onClose={() => setCorrection(null)}
                     onCorrected={(label) => setNotice(`Poprawiono ocenę na ${label}.`)}
+                />
+            )}
+            {editingItem && (
+                <ItemDialog
+                    groupId={groupId}
+                    item={editingItem}
+                    items={items}
+                    onClose={() => setEditingItem(null)}
+                    onDone={(text) => setNotice(text)}
                 />
             )}
         </>
@@ -598,5 +619,128 @@ function AddItemForm({
                 </div>
             </form>
         </Panel>
+    );
+}
+
+// poprawka i usunięcie elementu zaliczenia
+
+/**
+ * Literówka w nazwie, zła waga albo data: poprawka na miejscu. Usunąć można element bez ocen;
+ * po zatwierdzeniu ocen końcowych serwer blokuje oba.
+ */
+function ItemDialog({
+    groupId,
+    item,
+    items,
+    onClose,
+    onDone,
+}: {
+    groupId: string;
+    item: AssessmentItem;
+    items: AssessmentItem[];
+    onClose: () => void;
+    onDone: (text: string) => void;
+}) {
+    const queryClient = useQueryClient();
+    const [name, setName] = useState(item.name);
+    const [weight, setWeight] = useState(String(Number(item.weightPercent)));
+    const [plannedDate, setPlannedDate] = useState(item.plannedDate ?? '');
+    const graded = item.gradingType === 'NUMERIC';
+    const otherWeights = items
+        .filter((i) => i.id !== item.id && i.gradingType === 'NUMERIC')
+        .reduce((sum, i) => sum + Number(i.weightPercent), 0);
+    const itemsKey = ['groups', groupId, 'items'];
+    const url = `/api/lecturer/groups/${groupId}/assessment-items/${encodeURIComponent(item.id)}`;
+
+    const save = useMutation({
+        mutationFn: () =>
+            api(url, {
+                method: 'PUT',
+                body: JSON.stringify({
+                    name,
+                    weightPercent: graded ? Number(weight) : null,
+                    plannedDate: plannedDate || null,
+                }),
+            }),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: itemsKey });
+            onDone(`Zapisano zmiany elementu: ${name.trim()}.`);
+            onClose();
+        },
+    });
+    const remove = useMutation({
+        mutationFn: () => api(url, { method: 'DELETE' }),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: itemsKey });
+            onDone(`Usunięto element: ${item.name}.`);
+            onClose();
+        },
+    });
+    const error = save.error ?? remove.error;
+
+    function handleSubmit(event: FormEvent) {
+        event.preventDefault();
+        remove.reset();
+        save.mutate();
+    }
+
+    return (
+        <Dialog open onClose={onClose} title="Element zaliczenia">
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <TextField label="Nazwa" required maxLength={100} value={name} onChange={(e) => setName(e.currentTarget.value)} />
+                <div className="grid grid-cols-2 gap-4">
+                    {graded ? (
+                        <TextField
+                            label="Waga (%)"
+                            type="number"
+                            required
+                            min={0.01}
+                            max={100}
+                            step={0.01}
+                            value={weight}
+                            onChange={(e) => setWeight(e.currentTarget.value)}
+                        />
+                    ) : (
+                        <p className="self-end pb-2 text-sm text-muted">zal/nzal – bez wagi</p>
+                    )}
+                    <TextField
+                        label="Planowana data"
+                        type="date"
+                        value={plannedDate}
+                        onChange={(e) => setPlannedDate(e.currentTarget.value)}
+                    />
+                </div>
+                {graded && (
+                    <p className="text-sm text-muted">
+                        Pozostałe elementy na ocenę: {otherWeights}%, więc ten może mieć najwyżej {100 - otherWeights}%.
+                    </p>
+                )}
+                <p className="text-sm text-muted">
+                    Rodzaju oceniania nie da się zmienić. Element bez ocen możesz usunąć i dodać na nowo.
+                </p>
+                {error && <Alert>{errorMessage(error)}</Alert>}
+                <div className="flex flex-wrap justify-between gap-2">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        loading={remove.isPending}
+                        onClick={() => {
+                            save.reset();
+                            remove.mutate();
+                        }}
+                    >
+                        Usuń element
+                    </Button>
+                    <div className="flex gap-2">
+                        <Button type="button" variant="secondary" onClick={onClose}>
+                            Anuluj
+                        </Button>
+                        <Button type="submit" loading={save.isPending} disabled={!name.trim()}>
+                            Zapisz
+                        </Button>
+                    </div>
+                </div>
+            </form>
+        </Dialog>
     );
 }

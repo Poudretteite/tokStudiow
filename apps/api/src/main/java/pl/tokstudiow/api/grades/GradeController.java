@@ -27,6 +27,20 @@ public class GradeController {
         return gradeService.addItem(groupId, request);
     }
 
+    @PutMapping("/api/lecturer/groups/{groupId}/assessment-items/{itemId}")
+    @PreAuthorize("hasRole('LECTURER')")
+    public AssessmentItemResponse editItem(@PathVariable UUID groupId, @PathVariable UUID itemId,
+                                           @Valid @RequestBody AssessmentItemEditRequest request) {
+        return gradeService.editItem(groupId, itemId, request);
+    }
+
+    @DeleteMapping("/api/lecturer/groups/{groupId}/assessment-items/{itemId}")
+    @PreAuthorize("hasRole('LECTURER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteItem(@PathVariable UUID groupId, @PathVariable UUID itemId) {
+        gradeService.deleteItem(groupId, itemId);
+    }
+
     @GetMapping("/api/groups/{groupId}/assessment-items")
     public List<AssessmentItemResponse> listItems(@PathVariable UUID groupId) {
         return gradeService.listItems(groupId);

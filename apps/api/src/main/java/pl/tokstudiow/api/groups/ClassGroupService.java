@@ -2,15 +2,24 @@ package pl.tokstudiow.api.groups;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.tokstudiow.api.announcements.AnnouncementRepository;
+import pl.tokstudiow.api.attendance.AttendanceRepository;
+import pl.tokstudiow.api.attendance.ClassSessionRepository;
 import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
 import pl.tokstudiow.api.common.ConflictException;
 import pl.tokstudiow.api.common.CurrentUser;
 import pl.tokstudiow.api.common.NotFoundException;
+import pl.tokstudiow.api.grades.AssessmentItemRepository;
+import pl.tokstudiow.api.grades.FinalGradeRepository;
+import pl.tokstudiow.api.grades.PartialGradeRepository;
 import pl.tokstudiow.api.people.CurrentDeanOffice;
 import pl.tokstudiow.api.people.LecturerProfile;
 import pl.tokstudiow.api.people.LecturerProfileRepository;
+import pl.tokstudiow.api.schedule.ScheduleConflict;
+import pl.tokstudiow.api.schedule.ScheduleConflictException;
+import pl.tokstudiow.api.schedule.ScheduleEntryRepository;
 import pl.tokstudiow.api.schedule.ScheduleService;
 import pl.tokstudiow.api.studies.Study;
 import pl.tokstudiow.api.studies.StudyRepository;
@@ -39,6 +48,13 @@ public class ClassGroupService {
     private final CurrentDeanOffice deanOffice;
     private final AuditService audit;
     private final ScheduleService schedule;
+    private final AttendanceRepository attendance;
+    private final ClassSessionRepository sessions;
+    private final PartialGradeRepository partialGrades;
+    private final FinalGradeRepository finalGrades;
+    private final AssessmentItemRepository items;
+    private final ScheduleEntryRepository scheduleEntries;
+    private final AnnouncementRepository announcements;
 
     public ClassGroupService(ClassGroupRepository groups,
                              GroupEnrollmentRepository enrollments,
@@ -48,7 +64,14 @@ public class ClassGroupService {
                              StudyRepository studies,
                              CurrentDeanOffice deanOffice,
                              AuditService audit,
-                             ScheduleService schedule) {
+                             ScheduleService schedule,
+                             AttendanceRepository attendance,
+                             ClassSessionRepository sessions,
+                             PartialGradeRepository partialGrades,
+                             FinalGradeRepository finalGrades,
+                             AssessmentItemRepository items,
+                             ScheduleEntryRepository scheduleEntries,
+                             AnnouncementRepository announcements) {
         this.groups = groups;
         this.enrollments = enrollments;
         this.components = components;
@@ -58,6 +81,13 @@ public class ClassGroupService {
         this.deanOffice = deanOffice;
         this.audit = audit;
         this.schedule = schedule;
+        this.attendance = attendance;
+        this.sessions = sessions;
+        this.partialGrades = partialGrades;
+        this.finalGrades = finalGrades;
+        this.items = items;
+        this.scheduleEntries = scheduleEntries;
+        this.announcements = announcements;
     }
 
     // dziekanat: tworzenie grup
@@ -92,7 +122,85 @@ public class ClassGroupService {
         return ClassGroupResponse.from(group);
     }
 
+    /**
+     * Zmiana prowadzącego, numeru albo limitu miejsc. Limit nie spadnie poniżej liczby zapisanych
+     * i musi zmieścić się w salach z planu; nowy prowadzący nie może mieć wtedy innych zajęć.
+     */
+    @Transactional
+    public ClassGroupResponse update(UUID groupId, UpdateClassGroupRequest request) {
+        ClassGroup group = lockedGroup(groupId, deanOffice.facultyId());
+        LecturerProfile lecturer = lecturers.findById(request.lecturerId())
+                .orElseThrow(() -> new NotFoundException("Lecturer not found"));
+
+        if (request.groupNumber() != group.getGroupNumber()
+                && groups.existsByCourseComponentIdAndAcademicTermIdAndGroupNumber(
+                group.getCourseComponent().getId(), group.getAcademicTerm().getId(), request.groupNumber())) {
+            throw new ConflictException("Group with this number already exists");
+        }
+        if (request.capacity() != null) {
+            if (enrollments.countByClassGroupId(groupId) > request.capacity()) {
+                throw new ConflictException("Capacity is lower than the number of enrolled students");
+            }
+            schedule.requireRoomsFit(group, request.capacity());
+        }
+        if (!lecturer.getUserId().equals(group.getLecturer().getUserId())) {
+            List<ScheduleConflict> conflicts = schedule.lecturerConflicts(group, lecturer.getUserId());
+            if (!conflicts.isEmpty()) {
+                throw new ScheduleConflictException(conflicts);
+            }
+        }
+
+        Map<String, Object> before = groupSnapshot(group);
+        group.update(lecturer, request.groupNumber(), request.capacity());
+        groups.flush();
+        audit.record("class_group", groupId, AuditAction.UPDATE, before, groupSnapshot(group));
+        return ClassGroupResponse.from(groups.findDetailed(groupId).orElseThrow());
+    }
+
+    /**
+     * Usunąć można tylko grupę bez studentów (np. założoną pomyłkowo). Razem z nią znikają jej
+     * terminy w planie, elementy zaliczenia, zajęcia i ogłoszenia – bez zapisanych studentów nie ma
+     * do nich ani ocen, ani obecności.
+     */
+    @Transactional
+    public void delete(UUID groupId) {
+        ClassGroup group = lockedGroup(groupId, deanOffice.facultyId());
+        if (enrollments.countByClassGroupId(groupId) > 0) {
+            throw new ConflictException("Group has enrolled students");
+        }
+        Map<String, Object> snapshot = groupSnapshot(group);
+        // zajęcia przed terminami planu: zajęcia mogą wskazywać termin (class_sessions.schedule_entry_id)
+        snapshot.put("classSessionsRemoved", sessions.deleteByGroup(groupId));
+        snapshot.put("scheduleEntriesRemoved", scheduleEntries.deleteByGroup(groupId));
+        snapshot.put("assessmentItemsRemoved", items.deleteByGroup(groupId));
+        snapshot.put("announcementsRemoved", announcements.deleteByGroup(groupId));
+        audit.record("class_group", groupId, AuditAction.DELETE, snapshot, null);
+        groups.delete(group);
+    }
+
     // dziekanat: zapisy
+
+    /**
+     * Wypisanie z grupy, np. po pomyłkowym zapisie. Student z ocenami zostaje – ocen nie usuwa
+     * się po cichu; obecności (bez znaczenia po wypisaniu) znikają razem z zapisem, a ich liczba trafia do audytu.
+     */
+    @Transactional
+    public void unenroll(UUID groupId, UUID enrollmentId) {
+        ClassGroup group = lockedGroup(groupId, deanOffice.facultyId());
+        GroupEnrollment enrollment = enrollments.findById(enrollmentId)
+                .filter(e -> e.getClassGroup().getId().equals(group.getId()))
+                .orElseThrow(() -> new NotFoundException("Enrollment not found"));
+        if (partialGrades.existsByGroupEnrollmentId(enrollmentId) || finalGrades.existsByGroupEnrollmentId(enrollmentId)) {
+            throw new ConflictException("Student already has grades in this group");
+        }
+
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("classGroupId", groupId.toString());
+        snapshot.put("studyId", enrollment.getStudy().getId().toString());
+        snapshot.put("attendanceRemoved", attendance.deleteByEnrollment(enrollmentId));
+        audit.record("group_enrollment", enrollmentId, AuditAction.DELETE, snapshot, null);
+        enrollments.delete(enrollment);
+    }
 
     @Transactional
     public RosterEntryResponse enroll(UUID groupId, EnrollRequest request) {
@@ -223,5 +331,15 @@ public class ClassGroupService {
             case DEAN_OFFICE -> group.facultyId().equals(deanOffice.facultyId());
             case STUDENT -> false;
         };
+    }
+
+    private static Map<String, Object> groupSnapshot(ClassGroup group) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("courseComponentId", group.getCourseComponent().getId().toString());
+        snapshot.put("academicTermId", group.getAcademicTerm().getId().toString());
+        snapshot.put("lecturerId", group.getLecturer().getUserId().toString());
+        snapshot.put("groupNumber", group.getGroupNumber());
+        snapshot.put("capacity", group.getCapacity());
+        return snapshot;
     }
 }

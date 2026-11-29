@@ -1,5 +1,6 @@
 package pl.tokstudiow.api.schedule;
 
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -82,4 +83,8 @@ public interface ScheduleEntryRepository extends JpaRepository<ScheduleEntry, UU
             where s.id = :id
             """)
     Optional<ScheduleEntry> findDetailed(@Param("id") UUID id);
+
+    @Modifying
+    @Query("delete from ScheduleEntry s where s.classGroup.id = :classGroupId")
+    int deleteByGroup(@Param("classGroupId") UUID classGroupId);
 }

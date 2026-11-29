@@ -49,4 +49,8 @@ public interface FinalGradeRepository extends JpaRepository<FinalGrade, UUID> {
                                      @Param("status") FinalGradeStatus status);
 
     boolean existsByGroupEnrollmentIdAndStatus(UUID groupEnrollmentId, FinalGradeStatus status);
+
+    boolean existsByGroupEnrollmentId(UUID groupEnrollmentId);
+
+    boolean existsByGroupEnrollmentClassGroupIdAndStatus(UUID classGroupId, FinalGradeStatus status);
 }

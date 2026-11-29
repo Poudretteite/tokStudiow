@@ -42,4 +42,8 @@ public interface PartialGradeRepository extends JpaRepository<PartialGrade, UUID
             """)
     List<PartialGrade> findForStudentInGroup(@Param("classGroupId") UUID classGroupId,
                                              @Param("studentId") UUID studentId);
+
+    boolean existsByAssessmentItemId(UUID assessmentItemId);
+
+    boolean existsByGroupEnrollmentId(UUID groupEnrollmentId);
 }

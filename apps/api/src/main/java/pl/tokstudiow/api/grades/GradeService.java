@@ -110,7 +110,8 @@ public class GradeService {
             }
         }
 
-        short orderIndex = (short) (items.countByClassGroupId(groupId) + 1);
+        // max + 1, nie liczba + 1: po usunięciu elementu numeracja się nie powtórzy
+        short orderIndex = (short) (items.maxOrderIndex(groupId) + 1);
         AssessmentItem item = items.save(new AssessmentItem(
                 group, scale, request.name().trim(), weight, orderIndex, request.plannedDate()));
 
@@ -123,6 +124,79 @@ public class GradeService {
         audit.record("assessment_item", item.getId(), AuditAction.CREATE, null, snapshot);
 
         return AssessmentItemResponse.from(item);
+    }
+
+    /**
+     * Poprawka elementu (np. literówka w nazwie, zła waga). Po zatwierdzeniu pierwszej oceny końcowej
+     * w grupie elementy są zablokowane, tak jak oceny cząstkowe – propozycje policzono już z tych wag.
+     */
+    @Transactional
+    public AssessmentItemResponse editItem(UUID groupId, UUID itemId, AssessmentItemEditRequest request) {
+        ClassGroup group = lockedOwnGroup(groupId);
+        AssessmentItem item = itemInGroup(itemId, group);
+        requireItemsEditable(groupId);
+
+        BigDecimal weight = BigDecimal.ZERO;
+        if (item.getGradingScale().getType() != GradingScaleType.PASS_FAIL) {
+            if (request.weightPercent() == null || request.weightPercent().signum() <= 0) {
+                throw new BusinessRuleException("Graded assessment items need a weight greater than 0");
+            }
+            weight = request.weightPercent();
+            BigDecimal total = items.sumWeights(groupId);
+            BigDecimal others = (total == null ? BigDecimal.ZERO : total).subtract(item.getWeightPercent());
+            if (others.add(weight).compareTo(MAX_TOTAL_WEIGHT) > 0) {
+                throw new BusinessRuleException("Total weight of assessment items cannot exceed 100%");
+            }
+        }
+
+        Map<String, Object> before = itemSnapshot(item);
+        item.edit(request.name().trim(), weight, request.plannedDate());
+        items.flush();
+        audit.record("assessment_item", item.getId(), AuditAction.UPDATE, before, itemSnapshot(item));
+        return AssessmentItemResponse.from(item);
+    }
+
+    /** Usunąć można tylko element bez żadnej oceny – oceny nigdy nie znikają razem z elementem. */
+    @Transactional
+    public void deleteItem(UUID groupId, UUID itemId) {
+        ClassGroup group = lockedOwnGroup(groupId);
+        AssessmentItem item = itemInGroup(itemId, group);
+        requireItemsEditable(groupId);
+        if (grades.existsByAssessmentItemId(itemId)) {
+            throw new ConflictException("Assessment item already has grades");
+        }
+        audit.record("assessment_item", itemId, AuditAction.DELETE, itemSnapshot(item), null);
+        items.delete(item);
+    }
+
+    private ClassGroup lockedOwnGroup(UUID groupId) {
+        return groups.findByIdForUpdate(groupId)
+                .filter(this::isMyGroup)
+                .orElseThrow(GradeService::groupNotFound);
+    }
+
+    private AssessmentItem itemInGroup(UUID itemId, ClassGroup group) {
+        return items.findById(itemId)
+                .filter(i -> i.getClassGroup().getId().equals(group.getId()))
+                .orElseThrow(() -> new NotFoundException("Assessment item not found"));
+    }
+
+    private void requireItemsEditable(UUID groupId) {
+        if (finalGrades.existsByGroupEnrollmentClassGroupIdAndStatus(groupId, FinalGradeStatus.APPROVED)) {
+            throw new ConflictException("Assessment items are locked after final grade approval");
+        }
+    }
+
+    private static Map<String, Object> itemSnapshot(AssessmentItem item) {
+        Map<String, Object> snapshot = new LinkedHashMap<>();
+        snapshot.put("classGroupId", item.getClassGroup().getId().toString());
+        snapshot.put("name", item.getName());
+        snapshot.put("gradingType", item.getGradingScale().getType().name());
+        snapshot.put("weightPercent", item.getWeightPercent());
+        if (item.getPlannedDate() != null) {
+            snapshot.put("plannedDate", item.getPlannedDate().toString());
+        }
+        return snapshot;
     }
 
     @Transactional(readOnly = true)

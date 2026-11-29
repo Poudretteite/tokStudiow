@@ -19,6 +19,7 @@ import { ATTEMPT_LABELS, COMPONENT_LABELS } from '../../i18n/labels';
 import { sessionSummary } from '../../lib/corrections';
 import { DeanPartialGrades } from './DeanPartialGrades';
 import { DeanSchedule } from './DeanSchedule';
+import { GroupActions, UnenrollDialog } from './GroupActions';
 
 const ATTEMPT_ORDER: FinalAttempt[] = ['FIRST', 'SECOND', 'COMMISSION'];
 
@@ -27,6 +28,11 @@ export function DeanGroupPage() {
     const group = useQuery({
         queryKey: ['dean', 'group', groupId],
         queryFn: () => api<ClassGroup>(`/api/dean-office/groups/${groupId}`),
+    });
+    // liczba zapisanych decyduje, czy można usunąć grupę (ten sam klucz co lista w zakładce Studenci)
+    const enrolled = useQuery({
+        queryKey: ['groups', groupId, 'students'],
+        queryFn: () => api<RosterEntry[]>(`/api/groups/${groupId}/students`),
     });
     const title = group.data
         ? `${group.data.courseName}, ${COMPONENT_LABELS[group.data.componentType].toLowerCase()}, grupa ${group.data.groupNumber}`
@@ -43,6 +49,7 @@ export function DeanGroupPage() {
                             <br />
                             {sessionSummary(g, false)}
                         </p>
+                        <GroupActions group={g} enrolled={enrolled.data?.length ?? null} />
                         <Tabs
                             label="Obsługa grupy"
                             tabs={[
@@ -72,11 +79,14 @@ function Students({ group }: { group: ClassGroup }) {
         queryFn: () => api<Course>(`/api/courses/${encodeURIComponent(group.courseId)}`),
     });
     const studies = useQuery({ queryKey: ['dean', 'studies'], queryFn: () => api<StudyRecord[]>('/api/dean-office/studies') });
+    const [unenrolling, setUnenrolling] = useState<RosterEntry | null>(null);
+    const [notice, setNotice] = useState<string | null>(null);
 
     return (
         <QueryState query={roster}>
             {(students) => (
                 <div className="flex flex-col gap-6">
+                    {notice && <Alert variant="success">{notice}</Alert>}
                     <Panel
                         title="Zapisani studenci"
                         flush
@@ -96,6 +106,7 @@ function Students({ group }: { group: ClassGroup }) {
                                     <Th>Student</Th>
                                     <Th>Numer albumu</Th>
                                     <Th>Zapisano</Th>
+                                    <Th />
                                 </tr>
                                 </thead>
                                 <tbody>
@@ -106,6 +117,20 @@ function Students({ group }: { group: ClassGroup }) {
                                         </Td>
                                         <Td>{s.albumNumber}</Td>
                                         <Td>{formatInstant(s.enrolledAt)}</Td>
+                                        <Td className="text-right">
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                className="px-3 py-1 text-sm"
+                                                aria-label={`Wypisz: ${s.firstName} ${s.lastName}`}
+                                                onClick={() => {
+                                                    setNotice(null);
+                                                    setUnenrolling(s);
+                                                }}
+                                            >
+                                                Wypisz
+                                            </Button>
+                                        </Td>
                                     </Tr>
                                 ))}
                                 </tbody>
@@ -115,6 +140,14 @@ function Students({ group }: { group: ClassGroup }) {
 
                     {course.data && studies.data && (
                         <EnrollPanel group={group} course={course.data} studies={studies.data} roster={students} />
+                    )}
+                    {unenrolling && (
+                        <UnenrollDialog
+                            group={group}
+                            student={unenrolling}
+                            onClose={() => setUnenrolling(null)}
+                            onDone={setNotice}
+                        />
                     )}
                 </div>
             )}

@@ -79,6 +79,13 @@ const MESSAGES: Record<string, string> = {
     'Announcement not found': 'Nie znaleziono ogłoszenia – mogło zostać usunięte.',
     'Choose who the announcement is for': 'Wybierz, do kogo jest ogłoszenie.',
     'Announcement for everyone has no target': 'Ogłoszenie dla całej uczelni nie ma wybranej grupy ani kierunku.',
+    'Assessment item already has grades': 'Ten element ma już oceny – można go tylko poprawić, nie usunąć.',
+    'Assessment items are locked after final grade approval':
+        'Po zatwierdzeniu ocen końcowych elementów zaliczenia nie można zmieniać.',
+    'Capacity is lower than the number of enrolled students': 'Limit miejsc jest mniejszy niż liczba zapisanych studentów.',
+    'Group has enrolled students': 'W grupie są zapisani studenci – najpierw ich wypisz.',
+    'Student already has grades in this group': 'Ten student ma już oceny w tej grupie, więc nie można go wypisać.',
+    'Lecturer not found': 'Nie znaleziono prowadzącego.',
     'Data conflict': 'Ktoś zmienił te dane w międzyczasie. Odśwież stronę i spróbuj ponownie.',
 };
 

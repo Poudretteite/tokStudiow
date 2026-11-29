@@ -1,5 +1,6 @@
 package pl.tokstudiow.api.attendance;
 
+import org.springframework.data.jpa.repository.Modifying;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -18,4 +19,8 @@ public interface ClassSessionRepository extends JpaRepository<ClassSession, UUID
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from ClassSession s where s.id = :id")
     Optional<ClassSession> findByIdForUpdate(@Param("id") UUID id);
+
+    @Modifying
+    @Query("delete from ClassSession s where s.classGroup.id = :classGroupId")
+    int deleteByGroup(@Param("classGroupId") UUID classGroupId);
 }
