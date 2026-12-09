@@ -12,8 +12,10 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -24,7 +26,10 @@ class CourseTest extends IntegrationTest {
     @Autowired GradingScaleRepository scales;
 
     private String adminToken;
+    private String deanToken;
     private String studentToken;
+    private Faculty faculty;
+    private FieldOfStudy field;
     private String fieldId;
     private String numericScaleId;
     private String passFailScaleId;
@@ -36,9 +41,12 @@ class CourseTest extends IntegrationTest {
         adminToken = tokenFor("admin@test.pl");
         studentToken = tokenFor("anna@test.pl");
 
-        Faculty faculty = faculties.save(new Faculty("Wydział Nauk Ścisłych i Technicznych", "WNŚiT"));
-        fieldId = fields.save(new FieldOfStudy(
-                faculty, "Informatyka", StudyLevel.FIRST_CYCLE, StudyMode.FULL_TIME, (short) 7)).getId().toString();
+        faculty = faculties.save(new Faculty("Wydział Nauk Ścisłych i Technicznych", "WNŚiT"));
+        field = fields.save(new FieldOfStudy(
+                faculty, "Informatyka", StudyLevel.FIRST_CYCLE, StudyMode.FULL_TIME, (short) 7));
+        fieldId = field.getId().toString();
+        fixtures.deanOffice("dziekanat@test.pl", faculty);
+        deanToken = tokenFor("dziekanat@test.pl");
 
         numericScaleId = scaleId(GradingScaleType.NUMERIC);
         passFailScaleId = scaleId(GradingScaleType.PASS_FAIL);
@@ -60,7 +68,7 @@ class CourseTest extends IntegrationTest {
     // przedmioty
 
     @Test
-    void adminCreatesCourseVisibleToStudents() throws Exception {
+    void deanOfficeCreatesCourseVisibleToStudents() throws Exception {
         createCourse(courseJson("INF-BD", 3,
                 component("LECTURE", 30, passFailScaleId), component("LAB", 30, numericScaleId)))
                 .andExpect(status().isCreated())
@@ -109,7 +117,7 @@ class CourseTest extends IntegrationTest {
 
     @Test
     void studentCannotCreateCourse() throws Exception {
-        mvc.perform(post("/api/admin/courses")
+        mvc.perform(post("/api/dean-office/courses")
                         .header(AUTHORIZATION, bearer(studentToken))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(courseJson("INF-X", 3, component("LAB", 30, numericScaleId))))
@@ -127,7 +135,110 @@ class CourseTest extends IntegrationTest {
                 .andExpect(jsonPath("$[0].newValue.components.length()").value(2));
     }
 
+    // edycja i usuwanie przez dziekanat
+
+    @Test
+    void deanOfficeEditsCourseAndItsComponents() throws Exception {
+        String id = idOf(createCourse(courseJson("INF-BD", 3,
+                component("LECTURE", 30, passFailScaleId), component("LAB", 30, numericScaleId))));
+
+        updateCourse(id, deanToken, courseJson("inf-bd2", 4,
+                component("LAB", 45, numericScaleId), component("PROJECT", 15, numericScaleId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("INF-BD2"))
+                .andExpect(jsonPath("$.semesterNumber").value(4))
+                .andExpect(jsonPath("$.components.length()").value(2))
+                .andExpect(jsonPath("$.components[?(@.type == 'LAB')].hours", contains(45)))
+                .andExpect(jsonPath("$.components[?(@.type == 'PROJECT')].id").isNotEmpty());
+
+        auditHistory("course", id, adminToken)
+                .andExpect(jsonPath("$[0].action").value("UPDATE"))
+                .andExpect(jsonPath("$[0].oldValue.components.length()").value(2))
+                .andExpect(jsonPath("$[0].newValue.code").value("INF-BD2"));
+    }
+
+    @Test
+    void componentWithGroupsKeepsItsScaleAndCannotBeRemoved() throws Exception {
+        CourseComponent lab = withGroup("INF-SO");
+        String id = lab.getCourse().getId().toString();
+
+        updateCourse(id, deanToken, courseJson("INF-SO", 3, component("LECTURE", 30, numericScaleId)))
+                .andExpect(status().isConflict());
+        updateCourse(id, deanToken, courseJson("INF-SO", 3, component("LAB", 30, passFailScaleId)))
+                .andExpect(status().isConflict());
+        updateCourse(id, deanToken, courseJson("INF-SO", 3, component("LAB", 60, numericScaleId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.components[0].id").value(lab.getId().toString()))
+                .andExpect(jsonPath("$.components[0].hours").value(60));
+    }
+
+    @Test
+    void onlyCourseWithoutGroupsCanBeDeleted() throws Exception {
+        String used = withGroup("INF-SO").getCourse().getId().toString();
+        String unused = idOf(createCourse(courseJson("INF-BD", 3, component("LAB", 30, numericScaleId))));
+
+        deleteCourse(used, deanToken).andExpect(status().isConflict());
+        deleteCourse(unused, deanToken).andExpect(status().isNoContent());
+        mvc.perform(get("/api/courses/{id}", unused).header(AUTHORIZATION, bearer(studentToken)))
+                .andExpect(status().isNotFound());
+        auditHistory("course", unused, adminToken).andExpect(jsonPath("$[0].action").value("DELETE"));
+    }
+
+    @Test
+    void courseCannotMoveToAnotherFieldOfStudy() throws Exception {
+        String id = idOf(createCourse(courseJson("INF-BD", 3, component("LAB", 30, numericScaleId))));
+        String otherField = fields.save(new FieldOfStudy(
+                faculty, "Matematyka", StudyLevel.FIRST_CYCLE, StudyMode.FULL_TIME, (short) 6)).getId().toString();
+
+        updateCourse(id, deanToken, courseJson("INF-BD", 3, component("LAB", 30, numericScaleId))
+                .replace(fieldId, otherField))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void deanOfficeOfAnotherFacultyCannotTouchCourses() throws Exception {
+        String id = idOf(createCourse(courseJson("INF-BD", 3, component("LAB", 30, numericScaleId))));
+        fixtures.deanOffice("dziekanat.wm@test.pl", fixtures.faculty("Wydział Medyczny", "WM"));
+        String otherDean = tokenFor("dziekanat.wm@test.pl");
+
+        mvc.perform(post("/api/dean-office/courses")
+                        .header(AUTHORIZATION, bearer(otherDean))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(courseJson("INF-X", 3, component("LAB", 30, numericScaleId))))
+                .andExpect(status().isNotFound());
+        updateCourse(id, otherDean, courseJson("INF-BD", 3, component("LAB", 90, numericScaleId)))
+                .andExpect(status().isNotFound());
+        deleteCourse(id, otherDean).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void adminNoLongerCreatesCourses() throws Exception {
+        mvc.perform(post("/api/dean-office/courses")
+                        .header(AUTHORIZATION, bearer(adminToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(courseJson("INF-X", 3, component("LAB", 30, numericScaleId))))
+                .andExpect(status().isForbidden());
+    }
+
     // pomocnicze
+
+    /** Przedmiot z laboratorium (skala liczbowa), do którego jest już grupa. */
+    private CourseComponent withGroup(String code) {
+        CourseComponent lab = fixtures.courseComponent(field, code, ComponentType.LAB, GradingScaleType.NUMERIC);
+        fixtures.group(lab, fixtures.term(), fixtures.lecturer("piotr@test.pl", faculty), 1);
+        return lab;
+    }
+
+    private ResultActions updateCourse(String id, String token, String body) throws Exception {
+        return mvc.perform(put("/api/dean-office/courses/{id}", id)
+                .header(AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    private ResultActions deleteCourse(String id, String token) throws Exception {
+        return mvc.perform(delete("/api/dean-office/courses/{id}", id).header(AUTHORIZATION, bearer(token)));
+    }
 
     private String scaleId(GradingScaleType type) {
         return scales.findAllWithValues().stream()
@@ -137,8 +248,8 @@ class CourseTest extends IntegrationTest {
     }
 
     private ResultActions createCourse(String body) throws Exception {
-        return mvc.perform(post("/api/admin/courses")
-                .header(AUTHORIZATION, bearer(adminToken))
+        return mvc.perform(post("/api/dean-office/courses")
+                .header(AUTHORIZATION, bearer(deanToken))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
     }

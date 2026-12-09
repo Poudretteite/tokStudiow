@@ -95,7 +95,8 @@ public class ClassGroupService {
     @Transactional
     public ClassGroupResponse create(CreateClassGroupRequest request) {
         UUID facultyId = deanOffice.facultyId();
-        CourseComponent component = components.findById(request.courseComponentId())
+        // blokada współdzielona: forma zajęć nie zostanie usunięta ani zmieniona w trakcie
+        CourseComponent component = components.findByIdForShare(request.courseComponentId())
                 .filter(c -> c.getCourse().getFieldOfStudy().getFaculty().getId().equals(facultyId))
                 .orElseThrow(() -> new NotFoundException("Course component not found"));
         // blokada współdzielona: semestr nie zmieni dat ani nie zostanie usunięty w trakcie

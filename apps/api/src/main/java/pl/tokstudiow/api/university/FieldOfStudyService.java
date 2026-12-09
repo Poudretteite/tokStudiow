@@ -2,15 +2,23 @@ package pl.tokstudiow.api.university;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.tokstudiow.api.announcements.AnnouncementRepository;
 import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.ConflictException;
+import pl.tokstudiow.api.common.NotFoundException;
+import pl.tokstudiow.api.people.CurrentDeanOffice;
+import pl.tokstudiow.api.studies.StudyRepository;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Kierunki studiów. Zakłada je i zmienia dziekanat – zawsze w swoim wydziale; kierunek
+ * innego wydziału jest dla niego „nie znaleziony” (404), tak jak cudze grupy.
+ */
 @Service
 public class FieldOfStudyService {
 
@@ -18,11 +26,21 @@ public class FieldOfStudyService {
 
     private final FieldOfStudyRepository fields;
     private final FacultyService facultyService;
+    private final CourseRepository courses;
+    private final StudyRepository studies;
+    private final AnnouncementRepository announcements;
+    private final CurrentDeanOffice deanOffice;
     private final AuditService audit;
 
-    public FieldOfStudyService(FieldOfStudyRepository fields, FacultyService facultyService, AuditService audit) {
+    public FieldOfStudyService(FieldOfStudyRepository fields, FacultyService facultyService, CourseRepository courses,
+                               StudyRepository studies, AnnouncementRepository announcements,
+                               CurrentDeanOffice deanOffice, AuditService audit) {
         this.fields = fields;
         this.facultyService = facultyService;
+        this.courses = courses;
+        this.studies = studies;
+        this.announcements = announcements;
+        this.deanOffice = deanOffice;
         this.audit = audit;
     }
 
@@ -36,17 +54,66 @@ public class FieldOfStudyService {
 
     @Transactional
     public FieldOfStudyResponse create(FieldOfStudyRequest request) {
-        Faculty faculty = facultyService.find(request.facultyId());
+        Faculty faculty = facultyService.find(deanOffice.facultyId());
         String name = request.name().trim();
         if (fields.existsByFacultyIdAndNameIgnoreCaseAndLevelAndMode(
                 faculty.getId(), name, request.level(), request.mode())) {
             throw new ConflictException("This field of study already exists in the faculty");
         }
-
         FieldOfStudy field = fields.save(new FieldOfStudy(
                 faculty, name, request.level(), request.mode(), request.semestersCount()));
         audit.record(AUDIT_ENTITY, field.getId(), AuditAction.CREATE, null, snapshot(field));
         return FieldOfStudyResponse.from(field);
+    }
+
+    /**
+     * Kierunek nie może być krótszy niż semestr jego przedmiotów ani niż semestr,
+     * na którym są już jego studenci.
+     */
+    @Transactional
+    public FieldOfStudyResponse update(UUID id, FieldOfStudyRequest request) {
+        FieldOfStudy field = lockedOwnField(id);
+        String name = request.name().trim();
+        if (fields.existsByFacultyIdAndNameIgnoreCaseAndLevelAndModeAndIdNot(
+                field.getFaculty().getId(), name, request.level(), request.mode(), id)) {
+            throw new ConflictException("This field of study already exists in the faculty");
+        }
+        short semesters = request.semestersCount();
+        if (courses.existsByFieldOfStudyIdAndSemesterNumberGreaterThan(id, semesters)) {
+            throw new ConflictException("Field of study has courses in later semesters");
+        }
+        if (studies.existsByFieldOfStudyIdAndCurrentSemesterGreaterThan(id, semesters)) {
+            throw new ConflictException("Field of study has students in later semesters");
+        }
+
+        Map<String, Object> before = snapshot(field);
+        field.update(name, request.level(), request.mode(), semesters);
+        audit.record(AUDIT_ENTITY, id, AuditAction.UPDATE, before, snapshot(field));
+        return FieldOfStudyResponse.from(field);
+    }
+
+    /** Usuwa kierunek dodany przez pomyłkę – bez przedmiotów, studentów i ogłoszeń. */
+    @Transactional
+    public void delete(UUID id) {
+        FieldOfStudy field = lockedOwnField(id);
+        if (courses.existsByFieldOfStudyId(id)) {
+            throw new ConflictException("Field of study has courses");
+        }
+        if (studies.existsByFieldOfStudyId(id)) {
+            throw new ConflictException("Field of study has students");
+        }
+        if (announcements.existsByFieldOfStudyId(id)) {
+            throw new ConflictException("Field of study has announcements");
+        }
+        audit.record(AUDIT_ENTITY, id, AuditAction.DELETE, snapshot(field), null);
+        fields.delete(field);
+    }
+
+    private FieldOfStudy lockedOwnField(UUID id) {
+        UUID facultyId = deanOffice.facultyId();
+        return fields.findByIdForUpdate(id)
+                .filter(f -> f.getFaculty().getId().equals(facultyId))
+                .orElseThrow(() -> new NotFoundException("Field of study not found"));
     }
 
     private static Map<String, Object> snapshot(FieldOfStudy field) {

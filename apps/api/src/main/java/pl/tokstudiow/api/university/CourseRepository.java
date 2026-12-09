@@ -1,6 +1,8 @@
 package pl.tokstudiow.api.university;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -22,4 +24,14 @@ public interface CourseRepository extends JpaRepository<Course, UUID> {
 
     @Query("select c from Course c left join fetch c.components where c.id = :id")
     Optional<Course> findWithComponents(@Param("id") UUID id);
+
+    boolean existsByCodeIgnoreCaseAndIdNot(String code, UUID id);
+
+    boolean existsByFieldOfStudyId(UUID fieldOfStudyId);
+
+    boolean existsByFieldOfStudyIdAndSemesterNumberGreaterThan(UUID fieldOfStudyId, short semesterNumber);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select c from Course c where c.id = :id")
+    Optional<Course> findByIdForUpdate(@Param("id") UUID id);
 }

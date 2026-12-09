@@ -27,10 +27,25 @@ public class CourseController {
         return courseService.get(id);
     }
 
-    @PostMapping("/api/admin/courses")
-    @PreAuthorize("hasRole('ADMIN')")
+    // dziekanat: przedmioty kierunków swojego wydziału
+
+    @PostMapping("/api/dean-office/courses")
+    @PreAuthorize("hasRole('DEAN_OFFICE')")
     @ResponseStatus(HttpStatus.CREATED)
     public CourseResponse create(@Valid @RequestBody CourseRequest request) {
         return courseService.create(request);
+    }
+
+    @PutMapping("/api/dean-office/courses/{id}")
+    @PreAuthorize("hasRole('DEAN_OFFICE')")
+    public CourseResponse update(@PathVariable UUID id, @Valid @RequestBody CourseRequest request) {
+        return courseService.update(id, request);
+    }
+
+    @DeleteMapping("/api/dean-office/courses/{id}")
+    @PreAuthorize("hasRole('DEAN_OFFICE')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id) {
+        courseService.delete(id);
     }
 }

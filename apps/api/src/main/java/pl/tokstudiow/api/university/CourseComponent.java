@@ -49,6 +49,11 @@ public class CourseComponent {
         this.gradingScale = gradingScale;
     }
 
+    void update(short hours, GradingScale gradingScale) {
+        this.hours = hours;
+        this.gradingScale = gradingScale;
+    }
+
     public UUID getId() { return id; }
     public Course getCourse() { return course; }
     public ComponentType getType() { return type; }

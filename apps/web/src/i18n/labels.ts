@@ -1,4 +1,4 @@
-import type { AttendanceStatus, ComponentType, FinalAttempt, Role, StudyStatus } from '../api/types';
+import type { AttendanceStatus, ComponentType, FinalAttempt, Role, StudyLevel, StudyMode, StudyStatus } from '../api/types';
 
 export const ROLE_LABELS: Record<Role, string> = {
     STUDENT: 'Student',
@@ -13,6 +13,16 @@ export const COMPONENT_LABELS: Record<ComponentType, string> = {
     LAB: 'Laboratorium',
     SEMINAR: 'Seminarium',
     PROJECT: 'Projekt',
+};
+
+export const LEVEL_LABELS: Record<StudyLevel, string> = {
+    FIRST_CYCLE: 'I stopnia',
+    SECOND_CYCLE: 'II stopnia',
+};
+
+export const MODE_LABELS: Record<StudyMode, string> = {
+    FULL_TIME: 'stacjonarne',
+    PART_TIME: 'niestacjonarne',
 };
 
 export const ATTEMPT_LABELS: Record<FinalAttempt, string> = {

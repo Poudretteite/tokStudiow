@@ -46,4 +46,8 @@ public interface StudyRepository extends JpaRepository<Study, UUID> {
             where e.study.id = :studyId and e.classGroup.lecturer.userId = :lecturerId
             """)
     boolean isTaughtBy(@Param("studyId") UUID studyId, @Param("lecturerId") UUID lecturerId);
+
+    boolean existsByFieldOfStudyId(UUID fieldOfStudyId);
+
+    boolean existsByFieldOfStudyIdAndCurrentSemesterGreaterThan(UUID fieldOfStudyId, short semester);
 }

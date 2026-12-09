@@ -1,9 +1,10 @@
 import { PageHeader } from '../../components/PageHeader';
 import { Tabs } from '../../components/ui/Tabs';
+import { FacultiesTab } from './FacultiesTab';
 import { RoomsTab } from './RoomsTab';
 import { TermsTab } from './TermsTab';
 
-/** Struktura uczelni, której używają wszystkie wydziały: semestry i sale. */
+/** Struktura wspólna dla całej uczelni: semestry, sale i wydziały. */
 export function UniversityPage() {
     return (
         <>
@@ -13,6 +14,7 @@ export function UniversityPage() {
                 tabs={[
                     { id: 'terms', label: 'Semestry', content: <TermsTab /> },
                     { id: 'rooms', label: 'Sale', content: <RoomsTab /> },
+                    { id: 'faculties', label: 'Wydziały', content: <FacultiesTab /> },
                 ]}
             />
         </>

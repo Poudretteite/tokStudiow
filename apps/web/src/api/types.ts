@@ -199,12 +199,15 @@ export interface AcademicTerm {
     current: boolean;
 }
 
+export type StudyLevel = 'FIRST_CYCLE' | 'SECOND_CYCLE';
+export type StudyMode = 'FULL_TIME' | 'PART_TIME';
+
 export interface FieldOfStudy {
     id: string;
     facultyId: string;
     name: string;
-    level: string;
-    mode: string;
+    level: StudyLevel;
+    mode: StudyMode;
     semestersCount: number;
 }
 

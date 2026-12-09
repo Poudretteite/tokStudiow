@@ -66,4 +66,6 @@ public interface AnnouncementRepository extends JpaRepository<Announcement, UUID
     @Modifying
     @Query("delete from Announcement a where a.classGroup.id = :classGroupId")
     int deleteByGroup(@Param("classGroupId") UUID classGroupId);
+
+    boolean existsByFieldOfStudyId(UUID fieldOfStudyId);
 }

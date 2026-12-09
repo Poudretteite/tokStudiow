@@ -22,10 +22,25 @@ public class FieldOfStudyController {
         return fieldOfStudyService.listForFaculty(facultyId);
     }
 
-    @PostMapping("/api/admin/fields-of-study")
-    @PreAuthorize("hasRole('ADMIN')")
+    // dziekanat: kierunki swojego wydziału
+
+    @PostMapping("/api/dean-office/fields-of-study")
+    @PreAuthorize("hasRole('DEAN_OFFICE')")
     @ResponseStatus(HttpStatus.CREATED)
     public FieldOfStudyResponse create(@Valid @RequestBody FieldOfStudyRequest request) {
         return fieldOfStudyService.create(request);
+    }
+
+    @PutMapping("/api/dean-office/fields-of-study/{id}")
+    @PreAuthorize("hasRole('DEAN_OFFICE')")
+    public FieldOfStudyResponse update(@PathVariable UUID id, @Valid @RequestBody FieldOfStudyRequest request) {
+        return fieldOfStudyService.update(id, request);
+    }
+
+    @DeleteMapping("/api/dean-office/fields-of-study/{id}")
+    @PreAuthorize("hasRole('DEAN_OFFICE')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id) {
+        fieldOfStudyService.delete(id);
     }
 }
