@@ -4,8 +4,8 @@ interface Props {
     open: boolean;
     onClose: () => void;
     title: string;
-    /** szersze okno na formularze z kilkoma polami w rzędzie */
-    wide?: boolean;
+    /** szersze okno na formularze z kilkoma polami w rzędzie; 'xl' – na podgląd tabeli */
+    wide?: boolean | 'xl';
     children: ReactNode;
 }
 
@@ -33,7 +33,7 @@ export function Dialog({ open, onClose, title, wide = false, children }: Props) 
             ref={ref}
             onClose={onClose}
             aria-labelledby="dialog-title"
-            className={`m-auto w-[calc(100%-2rem)] ${wide ? 'max-w-2xl' : 'max-w-md'} border border-line bg-white p-0 text-ink backdrop:bg-ink/40`}
+            className={`m-auto w-[calc(100%-2rem)] ${wide === 'xl' ? 'max-w-5xl' : wide ? 'max-w-2xl' : 'max-w-md'} border border-line bg-white p-0 text-ink backdrop:bg-ink/40`}
         >
             <h2 id="dialog-title" className="border-b border-line bg-panel-head px-4 py-2.5 font-semibold">
                 {title}
