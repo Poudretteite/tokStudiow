@@ -62,6 +62,18 @@ public class Course {
         components.add(new CourseComponent(this, type, hours, gradingScale));
     }
 
+    public void update(String code, String name, short ects, short semesterNumber) {
+        this.code = code;
+        this.name = name;
+        this.ects = ects;
+        this.semesterNumber = semesterNumber;
+    }
+
+    /** Usuwa formę zajęć; wywołujący sprawdza, że nie ma do niej grup. */
+    public void removeComponent(CourseComponent component) {
+        components.remove(component);
+    }
+
     public UUID getId() { return id; }
     public FieldOfStudy getFieldOfStudy() { return fieldOfStudy; }
     public String getCode() { return code; }

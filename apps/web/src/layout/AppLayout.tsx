@@ -24,6 +24,7 @@ const NAVIGATION: Record<Role, { label: string; to: string }[]> = {
         { label: 'Ogłoszenia', to: '/announcements' },
         { label: 'Grupy zajęciowe', to: '/dean/groups' },
         { label: 'Studenci', to: '/dean/students' },
+        { label: 'Struktura wydziału', to: '/dean/structure' },
     ],
     ADMIN: [
         { label: 'Strona główna', to: '/' },

@@ -53,6 +53,13 @@ public class FieldOfStudy {
         this.semestersCount = semestersCount;
     }
 
+    public void update(String name, StudyLevel level, StudyMode mode, short semestersCount) {
+        this.name = name;
+        this.level = level;
+        this.mode = mode;
+        this.semestersCount = semestersCount;
+    }
+
     public UUID getId() { return id; }
     public Faculty getFaculty() { return faculty; }
     public String getName() { return name; }

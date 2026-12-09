@@ -39,4 +39,11 @@ public class FacultyController {
     public FacultyResponse update(@PathVariable UUID id, @Valid @RequestBody FacultyRequest request) {
         return facultyService.update(id, request);
     }
+
+    /** Dziekanat poprawia nazwę swojego wydziału; nowe wydziały zakłada administrator. */
+    @PutMapping("/api/dean-office/faculty")
+    @PreAuthorize("hasRole('DEAN_OFFICE')")
+    public FacultyResponse updateOwn(@Valid @RequestBody FacultyRequest request) {
+        return facultyService.updateOwn(request);
+    }
 }

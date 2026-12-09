@@ -15,6 +15,7 @@ import { LecturerGroupsPage } from './pages/lecturer/LecturerGroupsPage';
 import { DeanGroupPage } from './pages/dean/DeanGroupPage';
 import { DeanGroupsPage } from './pages/dean/DeanGroupsPage';
 import { StudentsPage } from './pages/dean/StudentsPage';
+import { StructurePage } from './pages/dean/StructurePage';
 import { AuditPage } from './pages/admin/AuditPage';
 import { UniversityPage } from './pages/admin/UniversityPage';
 import { UsersPage } from './pages/admin/UsersPage';
@@ -44,6 +45,7 @@ export default function App() {
                         <Route path="dean/groups" element={<DeanGroupsPage />} />
                         <Route path="dean/groups/:groupId" element={<DeanGroupPage />} />
                         <Route path="dean/students" element={<StudentsPage />} />
+                        <Route path="dean/structure" element={<StructurePage />} />
                     </Route>
                     <Route element={<RequireRole roles={['ADMIN']} />}>
                         <Route path="admin/users" element={<UsersPage />} />

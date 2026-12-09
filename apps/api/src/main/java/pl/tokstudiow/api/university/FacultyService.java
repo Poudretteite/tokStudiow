@@ -7,6 +7,7 @@ import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.ConflictException;
 import pl.tokstudiow.api.common.NotFoundException;
+import pl.tokstudiow.api.people.CurrentDeanOffice;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,10 +20,12 @@ public class FacultyService {
     private static final String AUDIT_ENTITY = "faculty";
 
     private final FacultyRepository faculties;
+    private final CurrentDeanOffice deanOffice;
     private final AuditService audit;
 
-    public FacultyService(FacultyRepository faculties, AuditService audit) {
+    public FacultyService(FacultyRepository faculties, CurrentDeanOffice deanOffice, AuditService audit) {
         this.faculties = faculties;
+        this.deanOffice = deanOffice;
         this.audit = audit;
     }
 
@@ -62,6 +65,11 @@ public class FacultyService {
         faculty.update(name, shortName);
         audit.record(AUDIT_ENTITY, id, AuditAction.UPDATE, before, snapshot(faculty));
         return FacultyResponse.from(faculty);
+    }
+
+    @Transactional
+    public FacultyResponse updateOwn(FacultyRequest request) {
+        return update(deanOffice.facultyId(), request);
     }
 
     Faculty find(UUID id) {
