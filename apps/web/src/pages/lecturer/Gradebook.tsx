@@ -13,6 +13,7 @@ import { errorMessage } from '../../i18n/errors';
 import { formatDate } from '../../i18n/format';
 import { gradeHint, parseGrade } from '../../i18n/grades';
 import { splitAttempts } from '../../lib/attempts';
+import { GradeImportDialog } from './GradeImportDialog';
 import { lecturerMayCorrect, partialGradeDeadline, sessionSummary } from '../../lib/corrections';
 
 export function Gradebook({ group }: { group: ClassGroup }) {
@@ -102,6 +103,7 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
     const [drafts, setDrafts] = useState<Record<string, string>>({});
     const [notice, setNotice] = useState<string | null>(null);
     const [correction, setCorrection] = useState<CorrectionTarget | null>(null);
+    const [importing, setImporting] = useState(false);
     const inputs = useRef<(HTMLInputElement | null)[]>([]);
     const saveButton = useRef<HTMLButtonElement>(null);
     // termin korekty zależy od tego, czy ocenę wpisano w sesji, czy w sesji poprawkowej
@@ -209,7 +211,23 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
                     </div>
                 )}
 
-                <Panel title="Oceny cząstkowe" flush>
+                <Panel
+                    title="Oceny cząstkowe"
+                    flush
+                    aside={
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={activeItemId !== null}
+                            onClick={() => {
+                                setNotice(null);
+                                setImporting(true);
+                            }}
+                        >
+                            Import z arkusza
+                        </Button>
+                    }
+                >
                     <Table minWidth={240 + items.length * 150}>
                         <thead>
                         <tr>
@@ -393,6 +411,18 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
                     gradesKey={gradesKey}
                     onClose={() => setCorrection(null)}
                     onCorrected={(label) => setNotice(`Poprawiono ocenę na ${label}.`)}
+                />
+            )}
+            {importing && (
+                <GradeImportDialog
+                    groupId={groupId}
+                    students={students}
+                    items={items}
+                    grades={grades}
+                    scales={scales}
+                    gradesKey={gradesKey}
+                    onClose={() => setImporting(false)}
+                    onDone={(text) => setNotice(text)}
                 />
             )}
             {editingItem && (

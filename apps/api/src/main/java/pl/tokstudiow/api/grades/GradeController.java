@@ -64,6 +64,14 @@ public class GradeController {
         return gradeService.issueBatch(groupId, request);
     }
 
+    @PostMapping("/api/lecturer/groups/{groupId}/partial-grades/import")
+    @PreAuthorize("hasRole('LECTURER')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<PartialGradeResponse> importGrades(@PathVariable UUID groupId,
+                                                   @Valid @RequestBody PartialGradeImportRequest request) {
+        return gradeService.importGrades(groupId, request);
+    }
+
     @PatchMapping("/api/lecturer/groups/{groupId}/partial-grades/{gradeId}")
     @PreAuthorize("hasRole('LECTURER')")
     public PartialGradeResponse correct(@PathVariable UUID groupId,

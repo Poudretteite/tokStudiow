@@ -3,6 +3,10 @@
  * dlatego ma własne testy jednostkowe. Serwer i tak sprawdza wszystko jeszcze raz.
  */
 
+import { type Delimiter, splitTable } from './csv';
+
+export { decodeCsv, detectDelimiter, splitLine } from './csv';
+
 export type ImportField = 'firstName' | 'lastName' | 'albumNumber';
 
 export const IMPORT_FIELDS: ImportField[] = ['firstName', 'lastName', 'albumNumber'];
@@ -32,7 +36,7 @@ export interface ParsedTable {
     rows: ImportRow[];
     /** pierwszy wiersz był nagłówkiem i wyznaczył kolejność kolumn */
     headerDetected: boolean;
-    delimiter: '\t' | ';' | ',';
+    delimiter: Delimiter;
 }
 
 /** Tyle osób przyjmuje serwer w jednym imporcie. */
@@ -88,62 +92,16 @@ export function studentEmail(
     return `${asciiLetters(firstName).charAt(0)}${asciiLetters(lastName).charAt(0)}${album}@${domain}`;
 }
 
-/** Tabulator (wklejka z Excela), a jeśli go nie ma – częstszy z ; i , w pierwszym wierszu. */
-export function detectDelimiter(firstLine: string): ParsedTable['delimiter'] {
-    if (firstLine.includes('\t')) {
-        return '\t';
-    }
-    const semicolons = firstLine.split(';').length - 1;
-    const commas = firstLine.split(',').length - 1;
-    return semicolons >= commas && semicolons > 0 ? ';' : ',';
-}
-
-/** Jeden wiersz CSV z obsługą pól w cudzysłowach ("Kowalska, Anna") i podwójnych cudzysłowów. */
-export function splitLine(line: string, delimiter: string): string[] {
-    const cells: string[] = [];
-    let cell = '';
-    let quoted = false;
-    for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        if (quoted) {
-            if (ch === '"' && line[i + 1] === '"') {
-                cell += '"';
-                i++;
-            } else if (ch === '"') {
-                quoted = false;
-            } else {
-                cell += ch;
-            }
-        } else if (ch === '"' && cell.trim() === '') {
-            quoted = true;
-            cell = '';
-        } else if (ch === delimiter) {
-            cells.push(cell.trim());
-            cell = '';
-        } else {
-            cell += ch;
-        }
-    }
-    cells.push(cell.trim());
-    return cells;
-}
-
 /**
  * Tekst → wiersze. Z nagłówkiem kolumny mogą być w dowolnej kolejności;
  * bez nagłówka obowiązuje kolejność: imię, nazwisko, numer albumu. Inne kolumny (np. e-mail)
  * są pomijane – adres tworzy system.
  */
 export function parseStudentTable(text: string): ParsedTable {
-    const lines = text
-        .replace(/^﻿/, '')
-        .split(/\r\n|\n|\r/)
-        .filter((line) => line.trim() !== '');
-    if (lines.length === 0) {
-        return { rows: [], headerDetected: false, delimiter: ',' };
+    const { table, delimiter } = splitTable(text);
+    if (table.length === 0) {
+        return { rows: [], headerDetected: false, delimiter };
     }
-
-    const delimiter = detectDelimiter(lines[0]);
-    const table = lines.map((line) => splitLine(line, delimiter));
 
     const headerFields = table[0].map((cell) => HEADER_NAMES[normalizeHeader(cell)]);
     const headerDetected = headerFields.filter(Boolean).length >= 2;
@@ -160,18 +118,6 @@ export function parseStudentTable(text: string): ParsedTable {
         return row;
     });
     return { rows, headerDetected, delimiter };
-}
-
-/**
- * Zawartość pliku CSV jako tekst. „CSV UTF-8” z Excela czyta się wprost; zwykłe „CSV”
- * z polskiego Excela jest w Windows-1250, więc gdy bajty nie są poprawnym UTF-8, próbujemy tego kodowania.
- */
-export function decodeCsv(bytes: ArrayBuffer): string {
-    try {
-        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    } catch {
-        return new TextDecoder('windows-1250').decode(bytes);
-    }
 }
 
 /**

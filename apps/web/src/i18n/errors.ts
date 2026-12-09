@@ -20,6 +20,9 @@ const MESSAGES: Record<string, string> = {
     'Grade value does not belong to the grading scale of this assessment item':
         'Ta ocena nie pasuje do sposobu oceniania tego elementu.',
     'Each student may appear only once in the request': 'Każdy student może wystąpić w zapisie tylko raz.',
+    'Each assessment item may appear only once in the import':
+        'Każdy element zaliczenia można przypisać tylko do jednej kolumny arkusza.',
+    'Import is too large': 'Import jest za duży – podziel arkusz na części.',
     'Final grade is already settled': 'Ten student ma już rozliczoną ocenę końcową.',
     'Data was changed in the meantime': 'Ktoś zmienił te dane w międzyczasie. Odśwież stronę i spróbuj ponownie.',
     'Session not found': 'Nie znaleziono zajęć.',

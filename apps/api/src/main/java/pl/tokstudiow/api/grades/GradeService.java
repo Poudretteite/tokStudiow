@@ -25,6 +25,7 @@ import pl.tokstudiow.api.user.UserRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -227,7 +228,45 @@ public class GradeService {
      */
     @Transactional
     public List<PartialGradeResponse> issueBatch(UUID groupId, PartialGradeBatchRequest request) {
-        myGroup(groupId);
+        lockedMyGroup(groupId);
+        return issueColumn(groupId, request, users.getReferenceById(CurrentUser.id()));
+    }
+
+    /** Tyle ocen przyjmuje jeden import z arkusza. */
+    static final int MAX_IMPORTED_GRADES = 3000;
+
+    /**
+     * Import z arkusza: oceny z kilku elementów zaliczenia naraz, w jednej transakcji –
+     * błąd w dowolnej kolumnie wycofuje cały import. Podgląd z błędami pokazuje aplikacja,
+     * ale serwer sprawdza każdy wpis ponownie, tak jak przy wpisywaniu ręcznym.
+     */
+    @Transactional
+    public List<PartialGradeResponse> importGrades(UUID groupId, PartialGradeImportRequest request) {
+        lockedMyGroup(groupId);
+        Set<UUID> itemIds = new HashSet<>();
+        int total = 0;
+        for (PartialGradeBatchRequest column : request.columns()) {
+            if (!itemIds.add(column.assessmentItemId())) {
+                throw new BusinessRuleException("Each assessment item may appear only once in the import");
+            }
+            total += column.entries().size();
+        }
+        if (total > MAX_IMPORTED_GRADES) {
+            throw new BusinessRuleException("Import is too large");
+        }
+
+        User issuer = users.getReferenceById(CurrentUser.id());
+        List<PartialGradeResponse> issued = new ArrayList<>(total);
+        for (PartialGradeBatchRequest column : request.columns()) {
+            issued.addAll(issueColumn(groupId, column, issuer));
+        }
+        audit.record("class_group", groupId, AuditAction.UPDATE, null,
+                Map.of("gradeImport", Map.of("assessmentItems", itemIds.size(), "grades", issued.size())));
+        return issued;
+    }
+
+    /** Oceny z jednego elementu zaliczenia; wywołujący trzyma blokadę grupy. */
+    private List<PartialGradeResponse> issueColumn(UUID groupId, PartialGradeBatchRequest request, User issuer) {
         AssessmentItem item = items.findById(request.assessmentItemId())
                 .filter(i -> i.getClassGroup().getId().equals(groupId))
                 .orElseThrow(() -> new NotFoundException("Assessment item not found"));
@@ -242,12 +281,15 @@ public class GradeService {
         // Zapisy tylko z tej grupy – identyfikator spoza niej kończy się 404 dla całego żądania
         Map<UUID, GroupEnrollment> groupEnrollments = enrollments.findRoster(groupId).stream()
                 .collect(Collectors.toMap(GroupEnrollment::getId, Function.identity()));
-        User issuer = users.getReferenceById(CurrentUser.id());
 
         return request.entries().stream().map(entry -> {
             GroupEnrollment enrollment = groupEnrollments.get(entry.enrollmentId());
             if (enrollment == null) {
                 throw new NotFoundException("Enrollment not found");
+            }
+            // po zatwierdzeniu oceny końcowej oceny cząstkowe są zamknięte – także nowe próby
+            if (finalGrades.existsByGroupEnrollmentIdAndStatus(enrollment.getId(), FinalGradeStatus.APPROVED)) {
+                throw new ConflictException("Partial grades are locked after final grade approval");
             }
             GradeValue value = gradeValueForItem(entry.gradeValueId(), item);
             return PartialGradeResponse.from(issueOne(enrollment, item, value, issuer));
@@ -360,6 +402,16 @@ public class GradeService {
             throw new BusinessRuleException("Grade value does not belong to the grading scale of this assessment item");
         }
         return value;
+    }
+
+    /**
+     * Blokada wiersza grupy – ta sama, którą bierze zatwierdzanie ocen końcowych,
+     * więc ocena cząstkowa nie wejdzie równolegle z zatwierdzeniem oceny końcowej.
+     */
+    private ClassGroup lockedMyGroup(UUID groupId) {
+        return groups.findByIdForUpdate(groupId)
+                .filter(this::isMyGroup)
+                .orElseThrow(GradeService::groupNotFound);
     }
 
     private ClassGroup myGroup(UUID groupId) {
