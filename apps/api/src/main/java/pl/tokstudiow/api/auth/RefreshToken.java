@@ -25,8 +25,16 @@ public class RefreshToken {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
+    /** Jedno logowanie na jednym urządzeniu; tokeny z kolejnych odświeżeń mają ten sam identyfikator. */
+    @Column(name = "family_id", nullable = false, updatable = false)
+    private UUID familyId;
+
     @Column(name = "revoked_at")
     private Instant revokedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "revoke_reason", length = 30)
+    private RevokeReason revokeReason;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -36,8 +44,9 @@ public class RefreshToken {
         // wymagany przez JPA
     }
 
-    public RefreshToken(User user, String tokenHash, Instant expiresAt) {
+    public RefreshToken(User user, UUID familyId, String tokenHash, Instant expiresAt) {
         this.user = user;
+        this.familyId = familyId;
         this.tokenHash = tokenHash;
         this.expiresAt = expiresAt;
     }
@@ -50,13 +59,26 @@ public class RefreshToken {
         return !expiresAt.isAfter(now);
     }
 
-    public void revoke(Instant now) {
+    public void revoke(Instant now, RevokeReason reason) {
         if (revokedAt == null) {
             revokedAt = now;
+            revokeReason = reason;
         }
     }
 
     public User getUser() {
         return user;
+    }
+
+    public UUID getFamilyId() {
+        return familyId;
+    }
+
+    public Instant getRevokedAt() {
+        return revokedAt;
+    }
+
+    public RevokeReason getRevokeReason() {
+        return revokeReason;
     }
 }

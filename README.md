@@ -93,6 +93,8 @@ docker compose --profile app up -d --build
 ```
 Frontend i API pod http://localhost:8081 (nginx przekazuje `/api` do backendu). Z `SPRING_PROFILES_ACTIVE=dev`
 w `.env` powstają konta i dane do pokazu. Na serwerze z prawdziwym adresem przed nginx potrzebny jest HTTPS.
+Adres serwera HTTPS wpisz w `TRUSTED_PROXY` w `.env` – inaczej nginx widzi wszystkich użytkowników pod jednym
+adresem IP, a limit nieudanych logowań na adres IP obejmuje wtedy wszystkich naraz.
 
 Nagłówki produkcyjne (w tym CSP) można sprawdzić bez Dockera: `npm run build && npm run preview` w `apps/web`.
 

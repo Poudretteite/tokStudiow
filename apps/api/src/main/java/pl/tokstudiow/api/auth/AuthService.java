@@ -38,8 +38,12 @@ public class AuthService {
     /**
      * Logowanie z ochroną przed zgadywaniem haseł: zablokowane konto lub adres IP dostaje 429
      * bez sprawdzania hasła, a każda nieudana próba jest liczona.
+     * <p>
+     * Celowo bez wspólnej transakcji: BCrypt trwa ok. 0,3 s i przez ten czas nie trzyma połączenia z bazą.
+     * Każdy krok (sprawdzenie blokady, licznik, nowy refresh token) ma własną krótką transakcję – inaczej
+     * nieudane logowanie trzymałoby jedno połączenie i czekało na drugie do zapisania licznika, a kilkanaście
+     * takich prób naraz wyczerpałoby pulę połączeń i zablokowało całe API.
      */
-    @Transactional
     public TokenResponse login(String email, String password, String clientIp) {
         String accountKey = LoginThrottle.accountKey(email);
         throttle.checkAllowed(accountKey, LoginThrottle.ipKey(clientIp));
@@ -55,23 +59,23 @@ public class AuthService {
 
         throttle.clear(accountKey);
         User user = users.findById(UUID.fromString(authentication.getName())).orElseThrow();
-        return tokensFor(user);
+        return tokensFor(user, refreshTokens.issue(user));
     }
 
     @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
     public TokenResponse refresh(String refreshToken) {
-        User user = refreshTokens.consume(refreshToken);
-        return tokensFor(user);
+        RefreshTokenService.Rotation rotation = refreshTokens.consume(refreshToken);
+        return tokensFor(rotation.user(), refreshTokens.issue(rotation.user(), rotation.familyId()));
     }
 
     public void logout(String refreshToken) {
         refreshTokens.revoke(refreshToken);
     }
 
-    private TokenResponse tokensFor(User user) {
+    private TokenResponse tokensFor(User user, String refreshToken) {
         return new TokenResponse(
                 tokenService.issueAccessToken(user),
-                refreshTokens.issue(user),
+                refreshToken,
                 "Bearer",
                 properties.accessTokenTtl().toSeconds());
     }

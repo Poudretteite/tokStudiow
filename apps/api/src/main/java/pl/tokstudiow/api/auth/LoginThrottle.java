@@ -30,7 +30,9 @@ import java.util.UUID;
  * <ul>
  *   <li>konto: {@code max-failures-per-account} prób w oknie – chroni jedno konto przed zgadywaniem,
  *       działa tak samo dla adresów, których nie ma w systemie (brak wycieku listy kont);</li>
- *   <li>adres IP: {@code max-failures-per-ip} prób – chroni przed sprawdzaniem jednego hasła na wielu kontach.</li>
+ *   <li>adres IP: {@code max-failures-per-ip} różnych kont z nieudanym logowaniem – chroni przed sprawdzaniem
+ *       jednego hasła na wielu kontach. Kolejne pomyłki tej samej osoby liczą się raz, więc wiele osób
+ *       za jednym adresem (sieć uczelni, operator komórkowy) nie zablokuje się nawzajem literówkami.</li>
  * </ul>
  * W czasie blokady hasło nie jest w ogóle sprawdzane, więc zgadywanie nic nie daje.
  */
@@ -101,22 +103,26 @@ public class LoginThrottle {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordLoginFailure(String email, String ip) {
-        if (recordFailure(accountKey(email), properties.maxFailuresPerAccount())) {
+        int accountFailures = recordFailure(accountKey(email), properties.maxFailuresPerAccount());
+        if (accountFailures == properties.maxFailuresPerAccount()) {
             users.findByEmailIgnoreCase(email.trim()).ifPresent(user -> {
                 log.warn("Login locked for user {} after {} failed attempts", user.getId(),
                         properties.maxFailuresPerAccount());
                 audit.record("user", user.getId(), AuditAction.UPDATE, null, lockEvent("LOGIN_LOCKED"));
             });
         }
-        if (recordFailure(ipKey(ip), properties.maxFailuresPerIp())) {
-            log.warn("Login locked for IP {} after {} failed attempts", ip, properties.maxFailuresPerIp());
+        // adres IP liczy konta, nie próby: kolejne pomyłki tej samej osoby w oknie już go nie obciążają
+        if (accountFailures == 1
+                && recordFailure(ipKey(ip), properties.maxFailuresPerIp()) == properties.maxFailuresPerIp()) {
+            log.warn("Login locked for IP {} after failed logins to {} accounts", ip, properties.maxFailuresPerIp());
         }
     }
 
     /** Błędne obecne hasło przy zmianie hasła – ten sam limit co dla logowania na konto. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordPasswordChangeFailure(UUID userId) {
-        if (recordFailure(passwordChangeKey(userId), properties.maxFailuresPerAccount())) {
+        if (recordFailure(passwordChangeKey(userId), properties.maxFailuresPerAccount())
+                == properties.maxFailuresPerAccount()) {
             log.warn("Password change locked for user {}", userId);
             audit.record("user", userId, AuditAction.UPDATE, null, lockEvent("PASSWORD_CHANGE_LOCKED"));
         }
@@ -143,9 +149,10 @@ public class LoginThrottle {
 
     /**
      * Jedno zapytanie zamiast odczytu i zapisu – równoległe próby nie zgubią żadnej z nich.
-     * Po upływie okna licznik zaczyna od nowa. Zwraca true, jeśli ta próba założyła blokadę.
+     * Po upływie okna licznik zaczyna od nowa. Zwraca liczbę prób w oknie, łącznie z tą
+     * (równa limitowi = ta próba założyła blokadę).
      */
-    private boolean recordFailure(String key, int maxFailures) {
+    private int recordFailure(String key, int maxFailures) {
         Instant now = clock.instant();
         int failures = jdbc.sql("""
                 INSERT INTO login_throttle AS t (key_hash, failures, window_started_at, locked_until)
@@ -167,7 +174,7 @@ public class LoginThrottle {
                 .param("lockedUntil", at(now.plus(properties.lockDuration())))
                 .query(Integer.class)
                 .single();
-        return failures == maxFailures;
+        return failures;
     }
 
     private Map<String, Object> lockEvent(String event) {

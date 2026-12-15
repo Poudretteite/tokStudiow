@@ -18,14 +18,19 @@ app:
   # domena adresów studentów tworzonych automatycznie: inicjały + numer albumu, np. an123456@tokstudiow.pl
   student-email-domain: tokstudiow.pl
   # zgadywanie haseł: po tylu nieudanych próbach w oknie czasu logowanie jest wstrzymane na lock-duration
-  # (na konto – także nieistniejące, żeby nie zdradzać, które adresy są w systemie – i na adres IP)
+  # - na konto (także nieistniejące, żeby nie zdradzać, które adresy są w systemie): kolejne próby,
+  # - na adres IP: różne konta z nieudanym logowaniem. Pomyłki jednej osoby liczą się raz, więc sieć
+  #   uczelni (wiele osób za jednym adresem) nie blokuje się od zwykłych literówek; limit chroni przed
+  #   sprawdzaniem jednego hasła na wielu kontach.
   # Za reverse proxy ustaw server.forward-headers-strategy, inaczej wszyscy mają adres IP proxy.
   login-throttle:
     max-failures-per-account: 5
-    max-failures-per-ip: 20
+    max-failures-per-ip: 50
     window: 15m
     lock-duration: 15m
   jwt:
     secret: ${JWT_SECRET}
     access-token-ttl: 15m
     refresh-token-ttl: 14d
+    # ponowienie odświeżenia starym tokenem w tym czasie to nie kradzież (np. odpowiedź zgubiona przez słaby zasięg)
+    refresh-reuse-grace: 30s

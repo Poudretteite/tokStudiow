@@ -9,7 +9,13 @@ import pl.tokstudiow.api.IntegrationTest;
 import pl.tokstudiow.api.user.Role;
 import pl.tokstudiow.api.user.User;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
@@ -19,7 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Ochrona przed zgadywaniem haseł: 5 prób na konto i 20 na adres IP w ciągu 15 minut. */
+/** Ochrona przed zgadywaniem haseł: 5 prób na konto i 50 różnych kont na adres IP w ciągu 15 minut. */
 class LoginThrottleTest extends IntegrationTest {
 
     private static final String WRONG = "Zle-haslo-1234";
@@ -113,8 +119,8 @@ class LoginThrottleTest extends IntegrationTest {
     // adres IP
 
     @Test
-    void ipIsLockedAfterTwentyFailuresAcrossAccountsAndForwardedHeaderDoesNotHelp() throws Exception {
-        for (int i = 0; i < 20; i++) {
+    void ipIsLockedAfterFailuresOnFiftyAccountsAndForwardedHeaderDoesNotHelp() throws Exception {
+        for (int i = 0; i < 50; i++) {
             loginFrom("osoba" + i + "@test.pl", WRONG, "10.0.0.5").andExpect(status().isUnauthorized());
         }
 
@@ -131,6 +137,46 @@ class LoginThrottleTest extends IntegrationTest {
                 .andExpect(status().isTooManyRequests());
         // inny adres IP loguje się normalnie
         loginFrom("jan@test.pl", PASSWORD, "10.0.0.6").andExpect(status().isOk());
+    }
+
+    /** Wiele osób za jednym adresem (sieć uczelni): pomyłki każdej z nich liczą się dla adresu raz. */
+    @Test
+    void repeatedTyposOfManyPeopleBehindOneAddressDoNotLockIt() throws Exception {
+        for (int person = 0; person < 15; person++) {
+            for (int attempt = 0; attempt < 4; attempt++) {  // 60 nieudanych prób, 15 kont
+                loginFrom("osoba" + person + "@test.pl", WRONG, "10.0.0.5").andExpect(status().isUnauthorized());
+            }
+        }
+
+        loginFrom("jan@test.pl", PASSWORD, "10.0.0.5").andExpect(status().isOk());
+    }
+
+    /**
+     * Wiele nieudanych logowań naraz – więcej niż połączeń w puli. Logowanie nie trzyma połączenia
+     * w trakcie BCrypt, więc żadne nie czeka w nieskończoność na drugie połączenie do zapisania licznika.
+     */
+    @Test
+    void manyConcurrentFailedLoginsDoNotExhaustConnectionPool() throws Exception {
+        int requests = 40;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(requests);
+        try {
+            List<Future<Integer>> results = new ArrayList<>();
+            for (int i = 0; i < requests; i++) {
+                String email = "osoba" + i + "@test.pl";
+                String ip = "10.1.0." + i;
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return loginFrom(email, WRONG, ip).andReturn().getResponse().getStatus();
+                }));
+            }
+            start.countDown();
+            for (Future<Integer> result : results) {
+                assertThat(result.get(20, TimeUnit.SECONDS)).isEqualTo(401);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     // zmiana hasła
