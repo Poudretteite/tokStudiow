@@ -1,4 +1,4 @@
-import type { ScheduleConflict, ScheduleEntry, WeekFrequency } from '../api/types';
+import type { ScheduleConflict, ScheduleEntry, ScheduleSession, WeekFrequency } from '../api/types';
 import { COMPONENT_LABELS } from '../i18n/labels';
 
 /**
@@ -109,6 +109,57 @@ export function appliesInWeek(entry: Pick<ScheduleEntry, 'frequency' | 'weeks'>,
     }
 }
 
+/** Pozycja planu: stały termin albo konkretne zajęcia, które go zastępują w danym tygodniu. */
+export interface PlanItem extends ScheduleEntry {
+    cancelled?: boolean;
+    /** zajęcia poza stałym planem, np. odrabiane w innym dniu */
+    extra?: boolean;
+}
+
+function overlaps(a: Pick<ScheduleEntry, 'startTime' | 'endTime'>, b: Pick<ScheduleEntry, 'startTime' | 'endTime'>): boolean {
+    return toMinutes(a.startTime) < toMinutes(b.endTime) && toMinutes(b.startTime) < toMinutes(a.endTime);
+}
+
+/**
+ * Plan jednego tygodnia: stałe terminy, a tam, gdzie prowadzący dodał konkretne zajęcia tej grupy
+ * w tym samym czasie – te zajęcia (odwołane też, żeby student o tym wiedział). Zajęcia bez pary
+ * w stałym planie są dodatkowe. Odwołane znikają, gdy w ich miejsce dodano nowe.
+ */
+export function weekPlan(entries: ScheduleEntry[], sessions: ScheduleSession[], termStart: string, week: number): PlanItem[] {
+    const regular = entries.filter((e) => appliesInWeek(e, week));
+    const inWeek = sessions
+        .filter((s) => termWeek(termStart, s.date) === week)
+        .map((s) => ({ ...s, dayOfWeek: epochDay(s.date) - mondayOf(epochDay(s.date)) + 1 }));
+    const samePlace = (a: { groupId: string; dayOfWeek: number; startTime: string; endTime: string }, b: typeof a) =>
+        a.groupId === b.groupId && a.dayOfWeek === b.dayOfWeek && overlaps(a, b);
+
+    const concrete = inWeek
+        .filter((s) => !s.cancelled || !inWeek.some((other) => !other.cancelled && samePlace(s, other)))
+        .map((s): PlanItem => {
+            const entry = regular.find((e) => samePlace(e, s));
+            return {
+                id: s.id,
+                groupId: s.groupId,
+                courseCode: s.courseCode,
+                courseName: s.courseName,
+                componentType: s.componentType,
+                groupNumber: s.groupNumber,
+                lecturerName: s.lecturerName,
+                dayOfWeek: s.dayOfWeek,
+                startTime: s.startTime,
+                endTime: s.endTime,
+                frequency: entry?.frequency ?? 'WEEKLY',
+                weeks: entry?.weeks ?? [],
+                // prowadzący zwykle nie podaje sali – wtedy obowiązuje ta ze stałego planu
+                roomId: s.roomId ?? entry?.roomId ?? '',
+                roomLabel: s.roomLabel ?? entry?.roomLabel ?? 'sala niepodana',
+                cancelled: s.cancelled,
+                extra: !entry,
+            };
+        });
+    return [...regular.filter((e) => !inWeek.some((s) => samePlace(e, s))), ...concrete];
+}
+
 /** Dni do pokazania: zawsze poniedziałek–piątek, weekend tylko gdy są w nim zajęcia. */
 export function visibleDays(entries: ScheduleEntry[]): number[] {
     const days = [1, 2, 3, 4, 5];
@@ -132,7 +183,7 @@ export function hourRange(entries: ScheduleEntry[]): { from: number; to: number 
 }
 
 export interface PlacedEntry {
-    entry: ScheduleEntry;
+    entry: PlanItem;
     lane: number;
     lanes: number;
 }
@@ -141,7 +192,7 @@ export interface PlacedEntry {
  * Rozmieszczenie zajęć jednego dnia w kolumnach – nakładające się bloki (np. tygodnie parzyste
  * i nieparzyste o tej samej porze) stają obok siebie zamiast jeden na drugim.
  */
-export function placeDay(entries: ScheduleEntry[]): PlacedEntry[] {
+export function placeDay(entries: PlanItem[]): PlacedEntry[] {
     const sorted = [...entries].sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
     const placed: PlacedEntry[] = [];
     let cluster: PlacedEntry[] = [];

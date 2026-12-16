@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ScheduleEntry } from '../api/types';
+import type { ScheduleEntry, ScheduleSession } from '../api/types';
 import {
     appliesInWeek,
     conflictText,
@@ -12,6 +12,7 @@ import {
     visibleDays,
     weekLetter,
     weekMonday,
+    weekPlan,
 } from './schedule';
 
 function entry(overrides: Partial<ScheduleEntry>): ScheduleEntry {
@@ -33,6 +34,60 @@ function entry(overrides: Partial<ScheduleEntry>): ScheduleEntry {
         ...overrides,
     };
 }
+
+function session(overrides: Partial<ScheduleSession>): ScheduleSession {
+    return {
+        id: 's',
+        groupId: 'g',
+        courseCode: 'INF-1',
+        courseName: 'Bazy danych',
+        componentType: 'LAB',
+        groupNumber: 2,
+        lecturerName: 'dr Jan Kowalski',
+        date: '2026-10-05', // poniedziałek, 2. tydzień
+        startTime: '08:00:00',
+        endTime: '09:30:00',
+        roomId: null,
+        roomLabel: null,
+        cancelled: false,
+        ...overrides,
+    };
+}
+
+describe('weekPlan', () => {
+    const plan = (sessions: ScheduleSession[], week = 2, entries = [entry({})]) =>
+        weekPlan(entries, sessions, '2026-10-01', week);
+
+    it('marks a cancelled class only in its week and keeps the planned room', () => {
+        const cancelled = session({ cancelled: true });
+        expect(plan([cancelled])).toMatchObject([{ id: 's', cancelled: true, extra: false, dayOfWeek: 1, roomLabel: 'A, s. 101' }]);
+        expect(plan([cancelled], 3)).toEqual([entry({})]);
+    });
+
+    it('does not touch classes of another group, day or hour', () => {
+        const others = [
+            session({ id: '1', groupId: 'other', cancelled: true }),
+            session({ id: '2', date: '2026-10-06', cancelled: true }),
+            session({ id: '3', startTime: '09:30:00', endTime: '11:00:00', cancelled: true }),
+        ];
+        expect(plan(others)).toContainEqual(entry({}));
+        expect(plan(others)).toHaveLength(4);
+    });
+
+    it('shows a class outside the regular plan as extra, also on Sunday', () => {
+        const items = plan([session({ date: '2026-10-11' })]);
+        expect(items[1]).toMatchObject({ dayOfWeek: 7, extra: true, cancelled: false, roomLabel: 'sala niepodana' });
+    });
+
+    it('treats a class held in a week without the regular one as extra', () => {
+        expect(plan([session({})], 2, [entry({ frequency: 'ODD_WEEKS' })])).toMatchObject([{ id: 's', extra: true }]);
+    });
+
+    it('prefers the new class over the cancelled one at the same time', () => {
+        const items = plan([session({ id: 'old', cancelled: true }), session({ id: 'new', startTime: '08:15:00' })]);
+        expect(items.map((i) => i.id)).toEqual(['new']);
+    });
+});
 
 describe('termWeek', () => {
     // semestr zimowy 2026/27 zaczyna się w czwartek 1.10.2026

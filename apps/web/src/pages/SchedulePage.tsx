@@ -9,7 +9,7 @@ import { QueryState } from '../components/QueryState';
 import { Timetable } from '../components/Timetable';
 import { Button } from '../components/ui/Button';
 import { formatDate } from '../i18n/format';
-import { appliesInWeek, termWeek, todayIso, weekLetter, weekMonday } from '../lib/schedule';
+import { termWeek, todayIso, weekLetter, weekMonday, weekPlan } from '../lib/schedule';
 
 type View = 'week' | 'term';
 
@@ -25,7 +25,8 @@ export function MySchedulePage() {
 
 /**
  * Plan zajęć studenta lub prowadzącego na bieżący semestr. Domyślnie bieżący tydzień
- * (z zajęciami tygodni parzystych lub nieparzystych tylko wtedy, gdy się odbywają),
+ * (z zajęciami tygodni parzystych lub nieparzystych tylko wtedy, gdy się odbywają, oraz odwołanymi
+ * i dodatkowymi),
  * a jednym kliknięciem cały plan semestru.
  */
 export function SchedulePage({ endpoint, showLecturer }: { endpoint: string; showLecturer: boolean }) {
@@ -37,7 +38,7 @@ export function SchedulePage({ endpoint, showLecturer }: { endpoint: string; sho
         <>
             <PageHeader title="Plan zajęć" crumbs={[{ label: 'Plan zajęć' }]} />
             <QueryState query={schedule}>
-                {({ term, entries }) => {
+                {({ term, entries, sessions }) => {
                     if (!term) {
                         return <p className="text-muted">Nie ma bieżącego semestru – plan pojawi się, gdy dziekanat go ustawi.</p>;
                     }
@@ -51,7 +52,7 @@ export function SchedulePage({ endpoint, showLecturer }: { endpoint: string; sho
                         d.setUTCDate(d.getUTCDate() + day - 1);
                         dates[day] = `${d.getUTCDate()}.${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
                     }
-                    const shown = view === 'week' ? entries.filter((e) => appliesInWeek(e, week)) : entries;
+                    const shown = view === 'week' ? weekPlan(entries, sessions, term.startDate, week) : entries;
 
                     return (
                         <Panel
@@ -106,7 +107,7 @@ export function SchedulePage({ endpoint, showLecturer }: { endpoint: string; sho
                                 </div>
                             }
                         >
-                            {entries.length === 0 ? (
+                            {entries.length === 0 && (view === 'term' || sessions.length === 0) ? (
                                 <p className="text-muted">Dziekanat nie ułożył jeszcze planu Twoich zajęć w tym semestrze.</p>
                             ) : shown.length === 0 ? (
                                 <p className="text-muted">W tym tygodniu nie masz zajęć.</p>

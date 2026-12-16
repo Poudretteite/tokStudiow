@@ -1,6 +1,16 @@
 import type { CSSProperties } from 'react';
-import type { ScheduleEntry } from '../api/types';
-import { DAYS, formatMinutes, frequencyText, groupLabel, hourRange, placeDay, timeRange, toMinutes, visibleDays } from '../lib/schedule';
+import {
+    DAYS,
+    formatMinutes,
+    frequencyText,
+    groupLabel,
+    hourRange,
+    placeDay,
+    timeRange,
+    toMinutes,
+    visibleDays,
+    type PlanItem,
+} from '../lib/schedule';
 
 /** Wysokość jednej minuty w siatce (px): 90 minut zajęć mieści czas, nazwę, salę, częstotliwość i prowadzącego. */
 const MINUTE_PX = 1;
@@ -14,7 +24,7 @@ export function Timetable({
     showLecturer,
     dates,
 }: {
-    entries: ScheduleEntry[];
+    entries: PlanItem[];
     showLecturer: boolean;
     dates?: Record<number, string>;
 }) {
@@ -94,7 +104,11 @@ export function Timetable({
                                     .sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime))
                                     .map((e) => (
                                         <li key={e.id} className="flex gap-3 px-3 py-2">
-                                            <span className="w-24 shrink-0 font-semibold tabular-nums">{timeRange(e)}</span>
+                                            <span
+                                                className={`w-24 shrink-0 font-semibold tabular-nums ${e.cancelled ? 'text-muted line-through' : ''}`}
+                                            >
+                                                {timeRange(e)}
+                                            </span>
                                             <EntryDetails entry={e} showLecturer={showLecturer} />
                                         </li>
                                     ))}
@@ -111,20 +125,24 @@ function EntryBlock({
     showLecturer,
     style,
 }: {
-    entry: ScheduleEntry;
+    entry: PlanItem;
     showLecturer: boolean;
     style: CSSProperties;
 }) {
-    const lecture = entry.componentType === 'LECTURE';
+    const lecture = entry.componentType === 'LECTURE' && !entry.cancelled;
     return (
         <div
             className={`absolute overflow-hidden rounded-sm border border-l-4 px-1.5 py-1 text-xs leading-snug ${
-                lecture ? 'border-navy bg-navy text-white' : 'border-navy/40 border-l-navy bg-white'
+                entry.cancelled
+                    ? 'border-dashed border-line bg-page'
+                    : lecture
+                      ? 'border-navy bg-navy text-white'
+                      : 'border-navy/40 border-l-navy bg-white'
             }`}
             style={style}
-            title={`${entry.courseName}, ${groupLabel(entry)}, ${timeRange(entry)}, ${entry.roomLabel}`}
+            title={`${entry.cancelled ? 'Odwołane: ' : ''}${entry.courseName}, ${groupLabel(entry)}, ${timeRange(entry)}, ${entry.roomLabel}`}
         >
-            <div className="font-semibold tabular-nums">{timeRange(entry)}</div>
+            <div className={`font-semibold tabular-nums ${entry.cancelled ? 'text-muted line-through' : ''}`}>{timeRange(entry)}</div>
             <EntryDetails entry={entry} showLecturer={showLecturer} inverted={lecture} />
         </div>
     );
@@ -135,14 +153,16 @@ function EntryDetails({
     showLecturer,
     inverted = false,
 }: {
-    entry: ScheduleEntry;
+    entry: PlanItem;
     showLecturer: boolean;
     inverted?: boolean;
 }) {
     const muted = inverted ? 'opacity-85' : 'text-muted';
     return (
         <div className="min-w-0">
-            <div className="font-semibold">{entry.courseName}</div>
+            {entry.cancelled && <div className="font-semibold text-red-700">Odwołane</div>}
+            <div className={`font-semibold ${entry.cancelled ? 'text-muted line-through' : ''}`}>{entry.courseName}</div>
+            {entry.extra && <div className={muted}>poza stałym planem</div>}
             <div className={muted}>
                 {groupLabel(entry)}, {entry.roomLabel}
             </div>

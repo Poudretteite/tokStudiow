@@ -336,7 +336,8 @@ function AttendanceSheet({ groupId, students, sessions, records, sessionsKey, re
                     </Panel>
                     {!editing && (
                         <p className="text-sm text-muted">
-                            Kliknij datę zajęć, aby je odwołać albo usunąć, jeśli dodano je przez pomyłkę.
+                            Kliknij datę zajęć, aby je odwołać albo usunąć, jeśli dodano je przez pomyłkę. Aby odwołać przyszłe
+                            zajęcia, najpierw dodaj je z właściwą datą i godziną.
                         </p>
                     )}
                 </form>
@@ -396,8 +397,8 @@ function SessionDialog({ session, hasRecords, onClose, onDone }: SessionDialogPr
                     </p>
                 ) : (
                     <p>
-                        Odwołane zajęcia zostają w tabeli jako szara kolumna i nie liczą się do frekwencji. Jeśli dodano
-                        je przez pomyłkę, usuń je.
+                        Studenci zobaczą w planie, że zajęcia są odwołane. W tabeli zostaną jako szara kolumna i nie
+                        liczą się do frekwencji. Jeśli dodano je przez pomyłkę, usuń je.
                     </p>
                 )}
                 {error && <Alert>{errorMessage(error)}</Alert>}

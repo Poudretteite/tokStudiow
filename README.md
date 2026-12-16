@@ -12,7 +12,7 @@ Aplikacja webowa odwzorowująca uczelniany system zarządzania tokiem studiów, 
 - Struktura uczelni: wydziały, kierunki, semestry, sale, przedmioty z formami zajęć
 - Przebiegi studiów, hurtowy import studentów (wklejka z Excela lub CSV) z automatycznym adresem uczelnianym
 - Grupy zajęciowe i zapisy z kontrolą kolizji w planie
-- Plan zajęć: co tydzień, tygodnie A/B albo wybrane tygodnie; kontrola kolizji sal, prowadzących i studentów
+- Plan zajęć: co tydzień, tygodnie A/B albo wybrane tygodnie; kontrola kolizji sal, prowadzących i studentów; odwołane i dodatkowe zajęcia widoczne w planie
 - Oceny cząstkowe i końcowe, terminy poprawkowe, termin korekt (koniec sesji + 2 dni), indeks ze średnią
 - Obecności na zajęciach
 - Ogłoszenia dla grup, kierunków, wydziału i całej uczelni
