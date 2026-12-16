@@ -48,6 +48,9 @@ services:
     restart: unless-stopped
     depends_on:
       - api
+    environment:
+      # adres serwera HTTPS przed nginx, któremu wolno podać adres klienta (X-Forwarded-For) – patrz real-ip.conf.template
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-127.0.0.1/32}
     ports:
       - "127.0.0.1:${WEB_PORT:-8081}:8080"
 

@@ -2,10 +2,13 @@ package pl.tokstudiow.api.auth;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
+import pl.tokstudiow.api.common.ConflictException;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.user.InitialPasswordGenerator;
 import pl.tokstudiow.api.user.User;
@@ -37,6 +40,7 @@ public class PasswordService {
     private final JwtProperties properties;
     private final Clock clock;
     private final LoginThrottle throttle;
+    private final TransactionTemplate transaction;
 
     public PasswordService(UserRepository users,
                            PasswordEncoder passwordEncoder,
@@ -47,7 +51,8 @@ public class PasswordService {
                            AuditService audit,
                            JwtProperties properties,
                            Clock clock,
-                           LoginThrottle throttle) {
+                           LoginThrottle throttle,
+                           PlatformTransactionManager transactionManager) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.refreshTokens = refreshTokens;
@@ -58,22 +63,26 @@ public class PasswordService {
         this.properties = properties;
         this.clock = clock;
         this.throttle = throttle;
+        this.transaction = new TransactionTemplate(transactionManager);
     }
 
     /**
      * Użytkownik zmienia własne hasło, podając obecne. Pozostałe urządzenia zostają wylogowane,
      * a to, na którym zmieniono hasło, dostaje nowe tokeny – już bez ograniczenia „zmień hasło”.
+     * <p>
+     * Sprawdzenie obecnego hasła i haszowanie nowego (BCrypt, ok. 0,3 s każde) odbywają się poza
+     * transakcją, żeby nie trzymać połączenia z bazą; sam zapis to krótka transakcja na końcu.
      */
-    @Transactional
     public TokenResponse changeOwn(UUID userId, ChangePasswordRequest request) {
         User user = users.findById(userId)
                 .filter(User::isActive)
                 .orElseThrow(() -> new NotFoundException("User not found"));
+        String checkedHash = user.getPasswordHash();
 
         // skradziony token nie może służyć do zgadywania hasła – ten sam limit prób co przy logowaniu
         String throttleKey = LoginThrottle.passwordChangeKey(userId);
         throttle.checkAllowed(throttleKey);
-        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+        if (!passwordEncoder.matches(request.currentPassword(), checkedHash)) {
             throttle.recordPasswordChangeFailure(userId);
             throw new BusinessRuleException("Current password is incorrect");
         }
@@ -86,18 +95,29 @@ public class PasswordService {
         if (problem != null) {
             throw new BusinessRuleException(problem);
         }
+        String newHash = passwordEncoder.encode(request.newPassword());
 
-        Map<String, Object> before = snapshot(user);
-        Instant now = clock.instant();
-        user.changePassword(passwordEncoder.encode(request.newPassword()), now);
-        refreshTokens.revokeAllActiveForUser(userId, now);
-        audit.record(AUDIT_ENTITY, userId, AuditAction.UPDATE, before, withEvent(snapshot(user), "PASSWORD_CHANGED"));
+        return transaction.execute(status -> {
+            User locked = users.findByIdForUpdate(userId)
+                    .filter(User::isActive)
+                    .orElseThrow(() -> new NotFoundException("User not found"));
+            // hasło zmieniono albo zresetowano w czasie, gdy sprawdzaliśmy obecne – sprawdzenie jest nieaktualne
+            if (!locked.getPasswordHash().equals(checkedHash)) {
+                throw new ConflictException("Data was changed in the meantime");
+            }
+            Map<String, Object> before = snapshot(locked);
+            Instant now = clock.instant();
+            locked.changePassword(newHash, now);
+            refreshTokens.revokeAllActiveForUser(userId, now);
+            audit.record(AUDIT_ENTITY, userId, AuditAction.UPDATE, before,
+                    withEvent(snapshot(locked), "PASSWORD_CHANGED"));
 
-        return new TokenResponse(
-                tokenService.issueAccessToken(user),
-                refreshTokenService.issue(user),
-                "Bearer",
-                properties.accessTokenTtl().toSeconds());
+            return new TokenResponse(
+                    tokenService.issueAccessToken(locked),
+                    refreshTokenService.issue(locked),
+                    "Bearer",
+                    properties.accessTokenTtl().toSeconds());
+        });
     }
 
     /**
