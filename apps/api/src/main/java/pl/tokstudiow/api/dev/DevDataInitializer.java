@@ -255,6 +255,11 @@ public class DevDataInitializer implements ApplicationRunner {
                     week == 5 ? AttendanceStatus.ABSENT : AttendanceStatus.PRESENT, jan));
         }
 
+        // odwołane zajęcia – student widzi je w planie 9. tygodnia
+        ClassSession cancelled = new ClassSession(dbLab1, lab12, termStart.plusWeeks(8), labStart, labEnd);
+        cancelled.cancel();
+        sessions.save(cancelled);
+
         // ---------- ogłoszenia ----------
         announcements.save(Announcement.forFaculty(deanScience, "Dzień rektorski",
                 "W najbliższy piątek zajęcia się nie odbywają. Dziekanat będzie czynny w godzinach 10–13.", science));

@@ -347,7 +347,27 @@ export interface ScheduleEntry {
 
 export interface Schedule {
     term: { id: string; name: string; startDate: string; endDate: string } | null;
+    /** stały plan tygodnia */
     entries: ScheduleEntry[];
+    /** konkretne zajęcia semestru, także odwołane i dodatkowe */
+    sessions: ScheduleSession[];
+}
+
+export interface ScheduleSession {
+    id: string;
+    groupId: string;
+    courseCode: string;
+    courseName: string;
+    componentType: ComponentType;
+    groupNumber: number;
+    lecturerName: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    /** null – prowadzący nie podał sali */
+    roomId: string | null;
+    roomLabel: string | null;
+    cancelled: boolean;
 }
 
 export interface ScheduleConflict {

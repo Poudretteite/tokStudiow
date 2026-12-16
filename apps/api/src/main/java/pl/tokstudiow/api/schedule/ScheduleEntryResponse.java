@@ -1,6 +1,8 @@
 package pl.tokstudiow.api.schedule;
 
+import pl.tokstudiow.api.groups.ClassGroup;
 import pl.tokstudiow.api.university.ComponentType;
+import pl.tokstudiow.api.university.Room;
 
 import java.time.LocalTime;
 import java.util.List;
@@ -27,9 +29,6 @@ public record ScheduleEntryResponse(
     static ScheduleEntryResponse from(ScheduleEntry entry) {
         var group = entry.getClassGroup();
         var component = group.getCourseComponent();
-        var lecturer = group.getLecturer();
-        String title = lecturer.getAcademicTitle();
-        String name = lecturer.getUser().getFirstName() + " " + lecturer.getUser().getLastName();
         var room = entry.getRoom();
         return new ScheduleEntryResponse(
                 entry.getId(),
@@ -38,13 +37,24 @@ public record ScheduleEntryResponse(
                 component.getCourse().getName(),
                 component.getType(),
                 group.getGroupNumber(),
-                title == null || title.isBlank() ? name : title + " " + name,
+                lecturerName(group),
                 entry.getDayOfWeek(),
                 entry.getStartTime(),
                 entry.getEndTime(),
                 entry.getFrequency(),
                 entry.getWeeks(),
                 room.getId(),
-                room.getBuilding() + ", s. " + room.getNumber());
+                roomLabel(room));
+    }
+
+    static String lecturerName(ClassGroup group) {
+        var lecturer = group.getLecturer();
+        String title = lecturer.getAcademicTitle();
+        String name = lecturer.getUser().getFirstName() + " " + lecturer.getUser().getLastName();
+        return title == null || title.isBlank() ? name : title + " " + name;
+    }
+
+    static String roomLabel(Room room) {
+        return room.getBuilding() + ", s. " + room.getNumber();
     }
 }

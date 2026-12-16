@@ -4,6 +4,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.tokstudiow.api.attendance.ClassSession;
+import pl.tokstudiow.api.attendance.ClassSessionRepository;
 import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
@@ -31,7 +33,8 @@ import java.util.function.Function;
 /**
  * Tygodniowy plan zajęć. Dziekanat układa terminy grup swojego wydziału; serwer nie przyjmie
  * terminu, w którym sala, prowadzący albo któryś ze studentów grupy ma już inne zajęcia.
- * Student i prowadzący widzą swój plan na wybrany (domyślnie bieżący) semestr.
+ * Student i prowadzący widzą swój plan na wybrany (domyślnie bieżący) semestr, razem z konkretnymi
+ * zajęciami – dzięki temu widać też odwołane i dodatkowe.
  */
 @Service
 public class ScheduleService {
@@ -39,6 +42,7 @@ public class ScheduleService {
     private static final String AUDIT_ENTITY = "schedule_entry";
 
     private final ScheduleEntryRepository entries;
+    private final ClassSessionRepository sessions;
     private final ClassGroupRepository groups;
     private final GroupEnrollmentRepository enrollments;
     private final RoomRepository rooms;
@@ -48,6 +52,7 @@ public class ScheduleService {
     private final JdbcClient jdbc;
 
     public ScheduleService(ScheduleEntryRepository entries,
+                           ClassSessionRepository sessions,
                            ClassGroupRepository groups,
                            GroupEnrollmentRepository enrollments,
                            RoomRepository rooms,
@@ -56,6 +61,7 @@ public class ScheduleService {
                            AuditService audit,
                            JdbcClient jdbc) {
         this.entries = entries;
+        this.sessions = sessions;
         this.groups = groups;
         this.enrollments = enrollments;
         this.rooms = rooms;
@@ -182,12 +188,14 @@ public class ScheduleService {
 
     @Transactional(readOnly = true)
     public ScheduleResponse forStudent(@Nullable UUID termId) {
-        return scheduleFor(termId, term -> entries.findForStudent(term.getId(), CurrentUser.id()));
+        return scheduleFor(termId, term -> entries.findForStudent(term.getId(), CurrentUser.id()),
+                term -> sessions.findForStudent(term.getId(), CurrentUser.id()));
     }
 
     @Transactional(readOnly = true)
     public ScheduleResponse forLecturer(@Nullable UUID termId) {
-        return scheduleFor(termId, term -> entries.findForLecturer(term.getId(), CurrentUser.id()));
+        return scheduleFor(termId, term -> entries.findForLecturer(term.getId(), CurrentUser.id()),
+                term -> sessions.findForLecturer(term.getId(), CurrentUser.id()));
     }
 
     // pomocnicze
@@ -251,15 +259,18 @@ public class ScheduleService {
                 .orElseThrow(() -> new NotFoundException("Group not found"));
     }
 
-    private ScheduleResponse scheduleFor(@Nullable UUID termId, Function<AcademicTerm, List<ScheduleEntry>> query) {
+    private ScheduleResponse scheduleFor(@Nullable UUID termId,
+                                         Function<AcademicTerm, List<ScheduleEntry>> entryQuery,
+                                         Function<AcademicTerm, List<ClassSession>> sessionQuery) {
         AcademicTerm term = termId != null
                 ? terms.findById(termId).orElseThrow(() -> new NotFoundException("Academic term not found"))
                 : terms.findByCurrentTermTrue().orElse(null);
         if (term == null) {
-            return new ScheduleResponse(null, List.of());
+            return new ScheduleResponse(null, List.of(), List.of());
         }
         return new ScheduleResponse(ScheduleResponse.Term.from(term),
-                query.apply(term).stream().map(ScheduleEntryResponse::from).toList());
+                entryQuery.apply(term).stream().map(ScheduleEntryResponse::from).toList(),
+                sessionQuery.apply(term).stream().map(ScheduleSessionResponse::from).toList());
     }
 
     private static Map<String, Object> snapshot(ScheduleEntry entry) {

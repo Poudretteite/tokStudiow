@@ -17,6 +17,7 @@ import pl.tokstudiow.api.university.Room;
 import pl.tokstudiow.api.user.Role;
 import pl.tokstudiow.api.user.User;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.contains;
@@ -181,6 +182,46 @@ class ScheduleTest extends IntegrationTest {
                 .andExpect(jsonPath("$[*].action", contains("DELETE", "CREATE")));
     }
 
+    // konkretne zajęcia
+
+    @Test
+    void cancelledSessionIsVisibleToEnrolledStudentAndLecturerOnly() throws Exception {
+        LocalDate date = LocalDate.now().plusWeeks(1);
+        String piotrToken = tokenFor("piotr@test.pl");
+        String sessionId = idOf(createSession(lab1, piotrToken, date, a101));
+        mySchedule("anna@test.pl")
+                .andExpect(jsonPath("$.sessions", hasSize(1)))
+                .andExpect(jsonPath("$.sessions[0].cancelled").value(false));
+
+        mvc.perform(post("/api/lecturer/sessions/{id}/cancel", sessionId).header(AUTHORIZATION, bearer(piotrToken)))
+                .andExpect(status().isOk());
+
+        mySchedule("anna@test.pl")
+                .andExpect(jsonPath("$.sessions", hasSize(1)))
+                .andExpect(jsonPath("$.sessions[0].cancelled").value(true))
+                .andExpect(jsonPath("$.sessions[0].groupId").value(lab1.getId().toString()))
+                .andExpect(jsonPath("$.sessions[0].courseName").isNotEmpty())
+                .andExpect(jsonPath("$.sessions[0].lecturerName").value("dr Prowadzący piotr@test.pl"))
+                .andExpect(jsonPath("$.sessions[0].date").value(date.toString()))
+                .andExpect(jsonPath("$.sessions[0].roomLabel").value("A, s. 101"));
+        mvc.perform(get("/api/lecturer/schedule").header(AUTHORIZATION, bearer(piotrToken)))
+                .andExpect(jsonPath("$.sessions[0].cancelled").value(true));
+
+        // Jan nie jest w tej grupie, Ewa jej nie prowadzi
+        mySchedule("jan@test.pl").andExpect(jsonPath("$.sessions", hasSize(0)));
+        mvc.perform(get("/api/lecturer/schedule").header(AUTHORIZATION, bearer(tokenFor("ewa@test.pl"))))
+                .andExpect(jsonPath("$.sessions", hasSize(0)));
+    }
+
+    @Test
+    void sessionWithoutRoomIsReturnedWithEmptyRoom() throws Exception {
+        createSession(lab1, tokenFor("piotr@test.pl"), LocalDate.now(), null).andExpect(status().isCreated());
+
+        mySchedule("anna@test.pl")
+                .andExpect(jsonPath("$.sessions", hasSize(1)))
+                .andExpect(jsonPath("$.sessions[0].roomLabel").isEmpty());
+    }
+
     // wybrane tygodnie
 
     @Test
@@ -285,6 +326,7 @@ class ScheduleTest extends IntegrationTest {
 
         mySchedule("anna@test.pl")
                 .andExpect(jsonPath("$.term").doesNotExist())
+                .andExpect(jsonPath("$.sessions", hasSize(0)))
                 .andExpect(jsonPath("$.entries", hasSize(0)));
         mvc.perform(get("/api/me/schedule").param("termId", term.getId().toString())
                         .header(AUTHORIZATION, bearer(tokenFor("anna@test.pl"))))
@@ -295,6 +337,16 @@ class ScheduleTest extends IntegrationTest {
     }
 
     // pomocnicze
+
+    private ResultActions createSession(ClassGroup group, String token, LocalDate date, Room room) throws Exception {
+        String roomId = room == null ? "null" : "\"" + room.getId() + "\"";
+        return mvc.perform(post("/api/lecturer/groups/{id}/sessions", group.getId())
+                .header(AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"date": "%s", "startTime": "08:00", "endTime": "09:30", "roomId": %s}
+                        """.formatted(date, roomId)));
+    }
 
     private ResultActions add(ClassGroup group, int day, String start, String end, String frequency, Room room,
                               int... weeks) throws Exception {
