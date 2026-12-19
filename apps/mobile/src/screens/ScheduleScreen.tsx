@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import type { Schedule } from '@tokstudiow/shared/api/types';
-import { errorMessage } from '@tokstudiow/shared/i18n/errors';
 import { formatDate } from '@tokstudiow/shared/i18n/format';
 import {
     DAYS,
@@ -17,8 +16,9 @@ import {
     weekPlan,
     type PlanItem,
 } from '@tokstudiow/shared/lib/schedule';
-import { session, OfflineError } from '../api';
+import { session } from '../api';
 import { Button } from '../components/Button';
+import { loadErrorMessage } from '../components/QueryState';
 import { colors, common } from '../theme';
 
 /** Data dnia tygodnia jako „23.11” (poniedziałek tygodnia + przesunięcie). */
@@ -42,8 +42,8 @@ export function ScheduleScreen({ endpoint, showLecturer }: { endpoint: string; s
     if (schedule.isError) {
         return (
             <View style={[styles.padded, { gap: 12 }]}>
-                <Text style={common.error}>
-                    {schedule.error instanceof OfflineError ? schedule.error.message : errorMessage(schedule.error)}
+                <Text style={common.error} accessibilityRole="alert">
+                    {loadErrorMessage(schedule.error)}
                 </Text>
                 <Button label="Spróbuj ponownie" variant="secondary" onPress={() => void schedule.refetch()} />
             </View>
@@ -70,8 +70,7 @@ export function ScheduleScreen({ endpoint, showLecturer }: { endpoint: string; s
             contentContainerStyle={styles.content}
             refreshControl={<RefreshControl refreshing={schedule.isRefetching} onRefresh={() => void schedule.refetch()} />}
         >
-            <Text style={common.title}>Plan zajęć</Text>
-            <Text style={common.muted}>
+            <Text style={styles.week}>
                 Tydzień {week} ({weekLetter(week)}), od {formatDate(monday)}
             </Text>
             <View style={styles.weekNav}>
@@ -135,6 +134,7 @@ function ClassCard({ item, showLecturer }: { item: PlanItem; showLecturer: boole
 
 const styles = StyleSheet.create({
     padded: { padding: 16 },
+    week: { fontSize: 17, fontWeight: '600', color: colors.ink },
     content: { padding: 16, gap: 12 },
     weekNav: { flexDirection: 'row', gap: 8 },
     day: { gap: 8, marginTop: 4 },

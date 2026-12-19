@@ -97,8 +97,14 @@ Wymagania: Docker Desktop, JDK 21, Node.js 22+.
 
 ## Aplikacja mobilna
 
-Szkielet: logowanie, plan zajęć na bieżący tydzień (student i prowadzący, z zajęciami odwołanymi i dodatkowymi)
-i wylogowanie. Konta z hasłem startowym zmieniają je w przeglądarce; dziekanat i administrator korzystają z webu.
+Logowanie i dolne zakładki (Expo Router):
+
+- **Plan** – plan zajęć tydzień po tygodniu (A/B), z zajęciami odwołanymi i dodatkowymi; student i prowadzący,
+- **Zajęcia** (tylko student) – przedmioty, a w każdym oceny cząstkowe z wcześniejszymi próbami i obecności,
+- **Konto** – dane konta i wylogowanie.
+
+Konta z hasłem startowym zmieniają je w przeglądarce; dziekanat i administrator korzystają z webu.
+Trasy są w `apps/mobile/src/app` (plik = ekran), logika ocen i obecności – we wspólnym `packages/shared`.
 
 1. Uruchom cały system w Dockerze (niżej) – aplikacja łączy się z API przez nginx na porcie 8081.
 2. Uruchom aplikację:
@@ -107,6 +113,7 @@ i wylogowanie. Konta z hasłem startowym zmieniają je w przeglądarce; dziekana
    cd apps/mobile
    npm run android    # emulator Androida (Android Studio); albo npm start i kod QR w Expo Go
    ```
+   Serwer Expo działa na porcie 8082 – 8081 zajmuje frontend z Dockera.
 
 Domyślny adres API to `http://10.0.2.2:8081` w emulatorze Androida (tak emulator widzi komputer)
 i `http://localhost:8081` w symulatorze iOS. Inny adres, np. backend z `./gradlew bootRun` (port 8080), ustawia
@@ -119,6 +126,8 @@ Telefon i komputer muszą być w tej samej sieci Wi-Fi. Domyślnie port 8081 sł
 1. W `.env` w katalogu głównym ustaw `WEB_BIND=0.0.0.0` i uruchom ponownie: `docker compose --profile app up -d`.
 2. Sprawdź adres IP komputera w sieci Wi-Fi (Windows: `ipconfig`, pole „Adres IPv4”), np. `192.168.1.20`.
 3. W `apps/mobile/.env.local` wpisz `EXPO_PUBLIC_API_URL=http://192.168.1.20:8081` i uruchom `npm start` w `apps/mobile`.
+   Gdy komputer ma kilka kart sieciowych (VirtualBox, WSL), kod QR może wskazywać zły adres – wtedy przed `npm start`
+   ustaw adres Wi-Fi: `$env:REACT_NATIVE_PACKAGER_HOSTNAME = "192.168.1.20"` (PowerShell).
 4. Na telefonie otwórz w przeglądarce `http://192.168.1.20:8081` – jeśli strona logowania się nie pokazuje, port blokuje
    zapora systemu (Windows przy pierwszym udostępnieniu zwykle pyta o zgodę dla Dockera – wybierz sieć prywatną).
 5. Zeskanuj kod QR z terminala aplikacją Expo Go.
