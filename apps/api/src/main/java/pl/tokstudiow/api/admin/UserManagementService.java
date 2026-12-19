@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
+import pl.tokstudiow.api.auth.PasswordPolicy;
 import pl.tokstudiow.api.auth.PasswordResetResponse;
 import pl.tokstudiow.api.auth.PasswordService;
 import pl.tokstudiow.api.auth.RefreshTokenRepository;
@@ -27,6 +28,7 @@ import pl.tokstudiow.api.user.StudentEmailGenerator;
 import pl.tokstudiow.api.user.User;
 import pl.tokstudiow.api.user.UserRepository;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -74,6 +76,11 @@ public class UserManagementService {
 
     @Transactional
     public UserResponse create(CreateUserRequest request) {
+        // @Size liczy znaki, a BCrypt bajty: „ąę…” mieści się w 72 znakach, ale nie w 72 bajtach
+        if (request.password().getBytes(StandardCharsets.UTF_8).length > PasswordPolicy.MAX_BYTES) {
+            throw new BusinessRuleException(ErrorCode.PASSWORD_TOO_LONG);
+        }
+
         // 1. Sprawdź wymagania profilu, zanim cokolwiek zapiszesz
         String albumNumber = null;
         Faculty faculty = null;
