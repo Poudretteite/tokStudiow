@@ -34,7 +34,7 @@ export default function RootLayout() {
 
 /**
  * Zanim pokażą się zakładki: odtworzenie sesji, logowanie i konta, których aplikacja nie obsługuje.
- * Nawigacja (Stack z zakładkami) powstaje dopiero dla zalogowanego studenta albo prowadzącego,
+ * Nawigacja (Stack z zakładkami) powstaje dopiero dla zalogowanego studenta,
  * więc po wylogowaniu znika razem z historią ekranów.
  */
 function Gate() {
@@ -62,10 +62,10 @@ function Gate() {
                 actions={[signOut]}
             />
         );
-    } else if (user.role !== 'STUDENT' && user.role !== 'LECTURER') {
+    } else if (user.role !== 'STUDENT') {
         screen = (
             <MessageScreen
-                title="Aplikacja dla studentów i prowadzących"
+                title="Aplikacja dla studentów"
                 text={`Konto „${ROLE_LABELS[user.role]}” obsługuje wersja przeglądarkowa.`}
                 actions={[signOut]}
             />

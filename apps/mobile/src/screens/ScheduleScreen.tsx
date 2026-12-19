@@ -30,10 +30,13 @@ function dayDate(monday: string, day: number): string {
 
 /**
  * Plan zajęć na bieżący tydzień – ta sama logika co w przeglądarce (packages/shared/lib/schedule):
- * tygodnie A/B, zajęcia odwołane i dodatkowe. Student widzi prowadzących, prowadzący – swoje grupy.
+ * tygodnie A/B, zajęcia odwołane i dodatkowe.
  */
-export function ScheduleScreen({ endpoint, showLecturer }: { endpoint: string; showLecturer: boolean }) {
-    const schedule = useQuery({ queryKey: ['schedule', endpoint], queryFn: () => session.request<Schedule>(endpoint) });
+export function ScheduleScreen() {
+    const schedule = useQuery({
+        queryKey: ['me', 'schedule'],
+        queryFn: () => session.request<Schedule>('/api/me/schedule'),
+    });
     const [weekShift, setWeekShift] = useState(0);
 
     if (schedule.isPending) {
@@ -102,7 +105,7 @@ export function ScheduleScreen({ endpoint, showLecturer }: { endpoint: string; s
                             {d.name}, {dayDate(monday, d.day)}
                         </Text>
                         {d.items.map((item) => (
-                            <ClassCard key={item.id} item={item} showLecturer={showLecturer} />
+                            <ClassCard key={item.id} item={item} />
                         ))}
                     </View>
                 ))
@@ -111,7 +114,7 @@ export function ScheduleScreen({ endpoint, showLecturer }: { endpoint: string; s
     );
 }
 
-function ClassCard({ item, showLecturer }: { item: PlanItem; showLecturer: boolean }) {
+function ClassCard({ item }: { item: PlanItem }) {
     const struck = item.cancelled ? styles.struck : null;
     return (
         <View
@@ -127,7 +130,7 @@ function ClassCard({ item, showLecturer }: { item: PlanItem; showLecturer: boole
                 {groupLabel(item)}, {item.roomLabel}
             </Text>
             {item.frequency !== 'WEEKLY' && <Text style={common.muted}>{frequencyText(item)}</Text>}
-            {showLecturer && <Text style={common.muted}>{item.lecturerName}</Text>}
+            <Text style={common.muted}>{item.lecturerName}</Text>
         </View>
     );
 }

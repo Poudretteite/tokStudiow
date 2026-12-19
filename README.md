@@ -97,13 +97,13 @@ Wymagania: Docker Desktop, JDK 21, Node.js 22+.
 
 ## Aplikacja mobilna
 
-Logowanie i dolne zakładki (Expo Router):
+Aplikacja jest tylko dla studentów. Logowanie i dolne zakładki (Expo Router):
 
-- **Plan** – plan zajęć tydzień po tygodniu (A/B), z zajęciami odwołanymi i dodatkowymi; student i prowadzący,
-- **Zajęcia** (tylko student) – przedmioty, a w każdym oceny cząstkowe z wcześniejszymi próbami i obecności,
+- **Plan** – plan zajęć tydzień po tygodniu (A/B), z zajęciami odwołanymi i dodatkowymi,
+- **Zajęcia** – przedmioty, a w każdym oceny cząstkowe z wcześniejszymi próbami i obecności,
 - **Konto** – dane konta i wylogowanie.
 
-Konta z hasłem startowym zmieniają je w przeglądarce; dziekanat i administrator korzystają z webu.
+Konta z hasłem startowym zmieniają je w przeglądarce; prowadzący, dziekanat i administrator korzystają z webu.
 Trasy są w `apps/mobile/src/app` (plik = ekran), logika ocen i obecności – we wspólnym `packages/shared`.
 
 1. Uruchom cały system w Dockerze (niżej) – aplikacja łączy się z API przez nginx na porcie 8081.
