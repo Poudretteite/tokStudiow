@@ -9,6 +9,7 @@ import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
 import pl.tokstudiow.api.common.CurrentUser;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.groups.ClassGroup;
 import pl.tokstudiow.api.groups.ClassGroupRepository;
@@ -123,7 +124,7 @@ public class AnnouncementService {
     public AnnouncementResponse create(AnnouncementRequest request) {
         UUID userId = CurrentUser.id();
         Role role = CurrentUser.role();
-        User author = users.findById(userId).orElseThrow(() -> new NotFoundException("User not found"));
+        User author = users.findById(userId).orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
         String title = request.title().trim();
         String content = request.content().strip();
 
@@ -134,7 +135,7 @@ public class AnnouncementService {
             case ALL -> {
                 requireRole(role, Role.ADMIN);
                 if (request.targetId() != null) {
-                    throw new BusinessRuleException("Announcement for everyone has no target");
+                    throw new BusinessRuleException(ErrorCode.ANNOUNCEMENT_TARGET_NOT_ALLOWED);
                 }
                 yield Announcement.forEveryone(author, title, content);
             }
@@ -172,7 +173,7 @@ public class AnnouncementService {
 
     private ClassGroup groupFor(UUID groupId, UUID userId, Role role) {
         ClassGroup group = groups.findDetailed(requireTarget(groupId))
-                .orElseThrow(() -> new NotFoundException("Group not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GROUP_NOT_FOUND));
         boolean allowed = switch (role) {
             case LECTURER -> group.getLecturer().getUserId().equals(userId);
             case DEAN_OFFICE -> group.facultyId().equals(deanOffice.facultyId());
@@ -180,7 +181,7 @@ public class AnnouncementService {
         };
         if (!allowed) {
             // obca grupa wygląda tak samo jak nieistniejąca
-            throw new NotFoundException("Group not found");
+            throw new NotFoundException(ErrorCode.GROUP_NOT_FOUND);
         }
         return group;
     }
@@ -189,20 +190,20 @@ public class AnnouncementService {
         requireRole(role, Role.DEAN_OFFICE);
         return fields.findById(requireTarget(fieldId))
                 .filter(f -> f.getFaculty().getId().equals(deanOffice.facultyId()))
-                .orElseThrow(() -> new NotFoundException("Field of study not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.FIELD_OF_STUDY_NOT_FOUND));
     }
 
     private Faculty facultyFor(UUID facultyId, Role role) {
         requireRole(role, Role.DEAN_OFFICE);
         if (!requireTarget(facultyId).equals(deanOffice.facultyId())) {
-            throw new NotFoundException("Faculty not found");
+            throw new NotFoundException(ErrorCode.FACULTY_NOT_FOUND);
         }
-        return faculties.findById(facultyId).orElseThrow(() -> new NotFoundException("Faculty not found"));
+        return faculties.findById(facultyId).orElseThrow(() -> new NotFoundException(ErrorCode.FACULTY_NOT_FOUND));
     }
 
     private static UUID requireTarget(UUID targetId) {
         if (targetId == null) {
-            throw new BusinessRuleException("Choose who the announcement is for");
+            throw new BusinessRuleException(ErrorCode.ANNOUNCEMENT_TARGET_REQUIRED);
         }
         return targetId;
     }
@@ -248,6 +249,6 @@ public class AnnouncementService {
     }
 
     private static NotFoundException notFound() {
-        return new NotFoundException("Announcement not found");
+        return new NotFoundException(ErrorCode.ANNOUNCEMENT_NOT_FOUND);
     }
 }

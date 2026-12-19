@@ -5,6 +5,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.jspecify.annotations.Nullable;
 import pl.tokstudiow.api.common.ConflictException;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.groups.GroupEnrollment;
 import pl.tokstudiow.api.university.GradeValue;
 import pl.tokstudiow.api.user.User;
@@ -85,14 +86,14 @@ public class FinalGrade {
      */
     void correctApproved(GradeValue newValue) {
         if (status != FinalGradeStatus.APPROVED) {
-            throw new ConflictException("Only approved final grades can be corrected");
+            throw new ConflictException(ErrorCode.FINAL_GRADE_NOT_APPROVED);
         }
         this.gradeValue = newValue;
     }
 
     private void requireDraft() {
         if (status == FinalGradeStatus.APPROVED) {
-            throw new ConflictException("Approved final grade cannot be changed");
+            throw new ConflictException(ErrorCode.FINAL_GRADE_APPROVED);
         }
     }
 

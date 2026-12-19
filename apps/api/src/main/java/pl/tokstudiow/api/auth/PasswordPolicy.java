@@ -1,6 +1,7 @@
 package pl.tokstudiow.api.auth;
 
 import org.jspecify.annotations.Nullable;
+import pl.tokstudiow.api.common.ErrorCode;
 
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
@@ -29,26 +30,25 @@ public final class PasswordPolicy {
 
     /**
      * Pierwsze naruszenie zasad albo {@code null}, gdy hasło jest w porządku.
-     * Komunikaty to klucze tłumaczeń frontendu (jak pozostałe błędy API).
      */
-    public static @Nullable String violation(String password, String email, String firstName, String lastName) {
+    public static @Nullable ErrorCode violation(String password, String email, String firstName, String lastName) {
         if (password.codePointCount(0, password.length()) < MIN_LENGTH) {
-            return "Password must have at least 12 characters";
+            return ErrorCode.PASSWORD_TOO_SHORT;
         }
         if (password.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
-            return "Password is too long";
+            return ErrorCode.PASSWORD_TOO_LONG;
         }
         String normalized = normalize(password);
         String login = email.contains("@") ? email.substring(0, email.indexOf('@')) : email;
         for (String personal : List.of(login, firstName, lastName)) {
             String part = normalize(personal);
             if (part.length() >= 3 && normalized.contains(part)) {
-                return "Password must not contain your name or login";
+                return ErrorCode.PASSWORD_CONTAINS_PERSONAL_DATA;
             }
         }
         if (password.codePoints().distinct().count() < MIN_DISTINCT_CHARACTERS
                 || COMMON_FRAGMENTS.stream().anyMatch(normalized::contains)) {
-            return "Password is too easy to guess";
+            return ErrorCode.PASSWORD_TOO_EASY;
         }
         return null;
     }

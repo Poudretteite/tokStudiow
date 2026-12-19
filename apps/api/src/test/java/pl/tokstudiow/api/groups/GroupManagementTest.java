@@ -85,10 +85,10 @@ class GroupManagementTest extends IntegrationTest {
 
         update(deanToken, piotrGroup, piotr, 1, 1)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Capacity is lower than the number of enrolled students"));
+                .andExpect(jsonPath("$.code").value("GROUP_CAPACITY_TOO_LOW"));
         update(deanToken, emptyGroup, piotr, 1, 30)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Group with this number already exists"));
+                .andExpect(jsonPath("$.code").value("GROUP_NUMBER_TAKEN"));
     }
 
     @Test
@@ -104,7 +104,7 @@ class GroupManagementTest extends IntegrationTest {
                 .andExpect(jsonPath("$.conflicts[*].type", contains("LECTURER")));
         update(deanToken, piotrGroup, piotr, 1, 35)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Room is too small for this group"));
+                .andExpect(jsonPath("$.code").value("ROOM_TOO_SMALL"));
     }
 
     // usunięcie grupy
@@ -139,7 +139,7 @@ class GroupManagementTest extends IntegrationTest {
     void groupWithStudentsIsNotDeleted() throws Exception {
         remove(deanToken, piotrGroup)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Group has enrolled students"));
+                .andExpect(jsonPath("$.code").value("GROUP_HAS_STUDENTS"));
     }
 
     // wypisanie
@@ -185,7 +185,7 @@ class GroupManagementTest extends IntegrationTest {
 
         unenroll(deanToken, annaEnrollment)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Student already has grades in this group"));
+                .andExpect(jsonPath("$.code").value("STUDENT_HAS_GRADES"));
     }
 
     // uprawnienia

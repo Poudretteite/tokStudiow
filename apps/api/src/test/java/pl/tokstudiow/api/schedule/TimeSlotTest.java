@@ -3,6 +3,7 @@ package pl.tokstudiow.api.schedule;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import pl.tokstudiow.api.common.ErrorCode;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -39,15 +40,15 @@ class TimeSlotTest {
     @CsvSource(delimiter = '|', nullValues = "OK", textBlock = """
             1 | 08:00 | 09:30 | OK
             6 | 07:00 | 21:00 | OK
-            0 | 08:00 | 09:30 | Day of week must be between 1 and 7
-            8 | 08:00 | 09:30 | Day of week must be between 1 and 7
-            1 | 09:30 | 09:30 | Classes must end after they start
-            1 | 10:00 | 09:30 | Classes must end after they start
-            1 | 06:30 | 08:00 | Classes must fit between 7:00 and 21:00
-            1 | 20:00 | 21:15 | Classes must fit between 7:00 and 21:00
-            1 | 08:07 | 09:30 | Times must be multiples of 5 minutes
+            0 | 08:00 | 09:30 | SCHEDULE_DAY_INVALID
+            8 | 08:00 | 09:30 | SCHEDULE_DAY_INVALID
+            1 | 09:30 | 09:30 | SCHEDULE_END_BEFORE_START
+            1 | 10:00 | 09:30 | SCHEDULE_END_BEFORE_START
+            1 | 06:30 | 08:00 | SCHEDULE_OUTSIDE_OPENING_HOURS
+            1 | 20:00 | 21:15 | SCHEDULE_OUTSIDE_OPENING_HOURS
+            1 | 08:07 | 09:30 | SCHEDULE_TIME_STEP_INVALID
             """)
-    void validatesDayHoursAndFiveMinuteSteps(int day, String start, String end, String expected) {
+    void validatesDayHoursAndFiveMinuteSteps(int day, String start, String end, ErrorCode expected) {
         assertThat(slot(day, start, end, WeekFrequency.WEEKLY).problem(15)).isEqualTo(expected);
     }
 
@@ -68,13 +69,13 @@ class TimeSlotTest {
 
     @Test
     void selectedWeeksMustBeChosenAndFitTheTerm() {
-        assertThat(weeks().problem(15)).isEqualTo("Choose at least one week");
-        assertThat(weeks(0, 3).problem(15)).isEqualTo("Weeks must be within the academic term");
-        assertThat(weeks(3, 16).problem(15)).isEqualTo("Weeks must be within the academic term");
+        assertThat(weeks().problem(15)).isEqualTo(ErrorCode.SCHEDULE_WEEKS_REQUIRED);
+        assertThat(weeks(0, 3).problem(15)).isEqualTo(ErrorCode.SCHEDULE_WEEKS_OUTSIDE_TERM);
+        assertThat(weeks(3, 16).problem(15)).isEqualTo(ErrorCode.SCHEDULE_WEEKS_OUTSIDE_TERM);
         assertThat(weeks(15, 1, 1).problem(15)).isNull();
         assertThat(weeks(15, 1, 1).weeks()).containsExactly(1, 15);
         assertThat(new TimeSlot(1, LocalTime.of(8, 0), LocalTime.of(9, 30), WeekFrequency.ODD_WEEKS, List.of(1)).problem(15))
-                .isEqualTo("Weeks can be chosen only for selected weeks");
+                .isEqualTo(ErrorCode.SCHEDULE_WEEKS_NOT_ALLOWED);
     }
 
     @Test

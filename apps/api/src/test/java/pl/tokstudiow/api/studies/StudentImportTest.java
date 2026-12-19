@@ -97,7 +97,7 @@ class StudentImportTest extends IntegrationTest {
                 .andExpect(jsonPath("$.rows", hasSize(3)))
                 .andExpect(jsonPath("$.rows[*].row", contains(2, 3, 4)))
                 .andExpect(jsonPath("$.rows[*].field", contains("albumNumber", "albumNumber", "albumNumber")))
-                .andExpect(jsonPath("$.rows[2].message").value("Email already in use"));
+                .andExpect(jsonPath("$.rows[2].code").value("EMAIL_TAKEN"));
 
         login("om2001@tokstudiow.pl", PASSWORD).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/dean-office/studies").header(AUTHORIZATION, bearer(deanToken)))

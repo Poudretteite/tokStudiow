@@ -6,6 +6,7 @@ import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
 import pl.tokstudiow.api.common.ConflictException;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.groups.ClassGroupRepository;
 import pl.tokstudiow.api.people.CurrentDeanOffice;
@@ -50,7 +51,7 @@ public class CourseService {
     @Transactional(readOnly = true)
     public List<CourseResponse> listForFieldOfStudy(UUID fieldOfStudyId) {
         if (!fields.existsById(fieldOfStudyId)) {
-            throw new NotFoundException("Field of study not found");
+            throw new NotFoundException(ErrorCode.FIELD_OF_STUDY_NOT_FOUND);
         }
         return courses.findByFieldOfStudyWithComponents(fieldOfStudyId).stream()
                 .map(CourseResponse::from)
@@ -61,7 +62,7 @@ public class CourseService {
     public CourseResponse get(UUID id) {
         return courses.findWithComponents(id)
                 .map(CourseResponse::from)
-                .orElseThrow(() -> new NotFoundException("Course not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.COURSE_NOT_FOUND));
     }
 
     /** Dziekanat dodaje przedmiot do kierunku swojego wydziału. */
@@ -72,7 +73,7 @@ public class CourseService {
         Map<ComponentType, CourseComponentRequest> wanted = componentsByType(request);
         String code = normalizedCode(request.code());
         if (courses.existsByCodeIgnoreCase(code)) {
-            throw new ConflictException("Course with this code already exists");
+            throw new ConflictException(ErrorCode.COURSE_CODE_TAKEN);
         }
         Course course = new Course(field, code, request.name().trim(), request.ects(), request.semesterNumber());
         for (CourseComponentRequest component : wanted.values()) {
@@ -91,14 +92,14 @@ public class CourseService {
     public CourseResponse update(UUID id, CourseRequest request) {
         Course course = lockedOwnCourse(id);
         if (!course.getFieldOfStudy().getId().equals(request.fieldOfStudyId())) {
-            throw new BusinessRuleException("Course cannot move to another field of study");
+            throw new BusinessRuleException(ErrorCode.COURSE_FIELD_OF_STUDY_FIXED);
         }
         FieldOfStudy field = ownFieldForShare(request.fieldOfStudyId());
         requireSemesterFits(field, request.semesterNumber());
         Map<ComponentType, CourseComponentRequest> wanted = componentsByType(request);
         String code = normalizedCode(request.code());
         if (courses.existsByCodeIgnoreCaseAndIdNot(code, id)) {
-            throw new ConflictException("Course with this code already exists");
+            throw new ConflictException(ErrorCode.COURSE_CODE_TAKEN);
         }
 
         Map<String, Object> before = snapshot(course);
@@ -107,14 +108,14 @@ public class CourseService {
             boolean hasGroups = groups.existsByCourseComponentId(existing.getId());
             if (change == null) {
                 if (hasGroups) {
-                    throw new ConflictException("Course component has groups");
+                    throw new ConflictException(ErrorCode.COURSE_COMPONENT_HAS_GROUPS);
                 }
                 course.removeComponent(existing);
                 continue;
             }
             GradingScale scale = gradingScales.find(change.gradingScaleId());
             if (hasGroups && !scale.getId().equals(existing.getGradingScale().getId())) {
-                throw new ConflictException("Grading scale cannot change once the component has groups");
+                throw new ConflictException(ErrorCode.GRADING_SCALE_LOCKED);
             }
             existing.update(change.hours(), scale);
         }
@@ -132,7 +133,7 @@ public class CourseService {
     public void delete(UUID id) {
         Course course = lockedOwnCourse(id);
         if (groups.existsByCourseComponentCourseId(id)) {
-            throw new ConflictException("Course has groups");
+            throw new ConflictException(ErrorCode.COURSE_HAS_GROUPS);
         }
         audit.record(AUDIT_ENTITY, id, AuditAction.DELETE, snapshot(course), null);
         courses.delete(course);
@@ -146,7 +147,7 @@ public class CourseService {
         UUID facultyId = deanOffice.facultyId();
         Course course = courses.findByIdForUpdate(id)
                 .filter(c -> c.getFieldOfStudy().getFaculty().getId().equals(facultyId))
-                .orElseThrow(() -> new NotFoundException("Course not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.COURSE_NOT_FOUND));
         components.lockByCourseId(id);
         return course;
     }
@@ -155,12 +156,12 @@ public class CourseService {
         UUID facultyId = deanOffice.facultyId();
         return fields.findByIdForShare(fieldOfStudyId)
                 .filter(f -> f.getFaculty().getId().equals(facultyId))
-                .orElseThrow(() -> new NotFoundException("Field of study not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.FIELD_OF_STUDY_NOT_FOUND));
     }
 
     private static void requireSemesterFits(FieldOfStudy field, short semesterNumber) {
         if (semesterNumber > field.getSemestersCount()) {
-            throw new BusinessRuleException("Semester number exceeds the length of the field of study");
+            throw new BusinessRuleException(ErrorCode.COURSE_SEMESTER_TOO_HIGH);
         }
     }
 
@@ -168,7 +169,7 @@ public class CourseService {
         Map<ComponentType, CourseComponentRequest> byType = new EnumMap<>(ComponentType.class);
         for (CourseComponentRequest component : request.components()) {
             if (byType.put(component.type(), component) != null) {
-                throw new BusinessRuleException("Each component type may appear only once in a course");
+                throw new BusinessRuleException(ErrorCode.COURSE_COMPONENT_DUPLICATED);
             }
         }
         return byType;

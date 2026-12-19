@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.common.RowError;
 import pl.tokstudiow.api.common.RowValidationException;
@@ -71,9 +72,9 @@ public class StudentImportService {
         UUID facultyId = deanOffice.facultyId();
         FieldOfStudy field = fields.findById(request.fieldOfStudyId())
                 .filter(f -> f.getFaculty().getId().equals(facultyId))
-                .orElseThrow(() -> new NotFoundException("Field of study not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.FIELD_OF_STUDY_NOT_FOUND));
         if (request.currentSemester() > field.getSemestersCount()) {
-            throw new BusinessRuleException("Semester exceeds the length of the field of study");
+            throw new BusinessRuleException(ErrorCode.STUDY_SEMESTER_TOO_HIGH);
         }
 
         List<NormalizedRow> rows = request.students().stream()
@@ -81,7 +82,7 @@ public class StudentImportService {
                 .toList();
         List<RowError> errors = validate(rows);
         if (!errors.isEmpty()) {
-            throw new RowValidationException("Some rows cannot be imported", errors);
+            throw new RowValidationException(ErrorCode.IMPORT_ROWS_INVALID, errors);
         }
 
         // BCrypt jest celowo wolny; równolegle hasła dla 300 osób liczą się w kilka sekund, nie minutę
@@ -122,13 +123,13 @@ public class StudentImportService {
             NormalizedRow row = rows.get(i);
             int number = i + 1;
             if (!seenAlbums.add(row.albumNumber())) {
-                errors.add(new RowError(number, "albumNumber", "Duplicate album number in import"));
+                errors.add(new RowError(number, "albumNumber", ErrorCode.IMPORT_DUPLICATE_ALBUM_NUMBER));
             } else if (takenAlbums.contains(row.albumNumber())) {
-                errors.add(new RowError(number, "albumNumber", "Album number already in use"));
+                errors.add(new RowError(number, "albumNumber", ErrorCode.ALBUM_NUMBER_TAKEN));
             } else if (!seenEmails.add(row.email())) {
-                errors.add(new RowError(number, "albumNumber", "Duplicate email in import"));
+                errors.add(new RowError(number, "albumNumber", ErrorCode.IMPORT_DUPLICATE_EMAIL));
             } else if (takenEmails.contains(row.email())) {
-                errors.add(new RowError(number, "albumNumber", "Email already in use"));
+                errors.add(new RowError(number, "albumNumber", ErrorCode.EMAIL_TAKEN));
             }
         }
         return errors;

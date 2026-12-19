@@ -2,6 +2,7 @@ package pl.tokstudiow.api.university;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 
 import java.util.List;
@@ -22,6 +23,6 @@ public class GradingScaleService {
     }
 
     GradingScale find(UUID id) {
-        return scales.findById(id).orElseThrow(() -> new NotFoundException("Grading scale not found"));
+        return scales.findById(id).orElseThrow(() -> new NotFoundException(ErrorCode.GRADING_SCALE_NOT_FOUND));
     }
 }

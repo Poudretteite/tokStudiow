@@ -6,6 +6,7 @@ import pl.tokstudiow.api.announcements.AnnouncementRepository;
 import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.ConflictException;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.people.CurrentDeanOffice;
 import pl.tokstudiow.api.studies.StudyRepository;
@@ -58,7 +59,7 @@ public class FieldOfStudyService {
         String name = request.name().trim();
         if (fields.existsByFacultyIdAndNameIgnoreCaseAndLevelAndMode(
                 faculty.getId(), name, request.level(), request.mode())) {
-            throw new ConflictException("This field of study already exists in the faculty");
+            throw new ConflictException(ErrorCode.FIELD_OF_STUDY_ALREADY_EXISTS);
         }
         FieldOfStudy field = fields.save(new FieldOfStudy(
                 faculty, name, request.level(), request.mode(), request.semestersCount()));
@@ -76,14 +77,14 @@ public class FieldOfStudyService {
         String name = request.name().trim();
         if (fields.existsByFacultyIdAndNameIgnoreCaseAndLevelAndModeAndIdNot(
                 field.getFaculty().getId(), name, request.level(), request.mode(), id)) {
-            throw new ConflictException("This field of study already exists in the faculty");
+            throw new ConflictException(ErrorCode.FIELD_OF_STUDY_ALREADY_EXISTS);
         }
         short semesters = request.semestersCount();
         if (courses.existsByFieldOfStudyIdAndSemesterNumberGreaterThan(id, semesters)) {
-            throw new ConflictException("Field of study has courses in later semesters");
+            throw new ConflictException(ErrorCode.FIELD_OF_STUDY_HAS_LATER_COURSES);
         }
         if (studies.existsByFieldOfStudyIdAndCurrentSemesterGreaterThan(id, semesters)) {
-            throw new ConflictException("Field of study has students in later semesters");
+            throw new ConflictException(ErrorCode.FIELD_OF_STUDY_HAS_LATER_STUDENTS);
         }
 
         Map<String, Object> before = snapshot(field);
@@ -97,13 +98,13 @@ public class FieldOfStudyService {
     public void delete(UUID id) {
         FieldOfStudy field = lockedOwnField(id);
         if (courses.existsByFieldOfStudyId(id)) {
-            throw new ConflictException("Field of study has courses");
+            throw new ConflictException(ErrorCode.FIELD_OF_STUDY_HAS_COURSES);
         }
         if (studies.existsByFieldOfStudyId(id)) {
-            throw new ConflictException("Field of study has students");
+            throw new ConflictException(ErrorCode.FIELD_OF_STUDY_HAS_STUDENTS);
         }
         if (announcements.existsByFieldOfStudyId(id)) {
-            throw new ConflictException("Field of study has announcements");
+            throw new ConflictException(ErrorCode.FIELD_OF_STUDY_HAS_ANNOUNCEMENTS);
         }
         audit.record(AUDIT_ENTITY, id, AuditAction.DELETE, snapshot(field), null);
         fields.delete(field);
@@ -113,7 +114,7 @@ public class FieldOfStudyService {
         UUID facultyId = deanOffice.facultyId();
         return fields.findByIdForUpdate(id)
                 .filter(f -> f.getFaculty().getId().equals(facultyId))
-                .orElseThrow(() -> new NotFoundException("Field of study not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.FIELD_OF_STUDY_NOT_FOUND));
     }
 
     private static Map<String, Object> snapshot(FieldOfStudy field) {

@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Select';
 import { Table, Td, Th, Tr } from '../../components/ui/Table';
 import { TextField } from '../../components/ui/TextField';
-import { errorMessage, messageText } from '../../i18n/errors';
+import { codeMessage, errorMessage } from '../../i18n/errors';
 import {
     FIELD_LABELS,
     IMPORT_FIELDS,
@@ -77,7 +77,7 @@ export function StudentImportPanel({
     const serverErrors = new Map<string, string>();
     if (save.error instanceof ApiError) {
         for (const e of save.error.rows) {
-            serverErrors.set(`${e.row - 1}:${e.field}`, messageText(e.message));
+            serverErrors.set(`${e.row - 1}:${e.field}`, codeMessage(e.code));
         }
     }
 

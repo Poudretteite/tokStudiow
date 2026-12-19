@@ -1,5 +1,7 @@
 package pl.tokstudiow.api.auth;
 
+import pl.tokstudiow.api.common.ErrorCode;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -9,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Test jednostkowy zasad hasła – bez Springa i bazy. */
 class PasswordPolicyTest {
 
-    private static String check(String password) {
+    private static ErrorCode check(String password) {
         return PasswordPolicy.violation(password, "jk123456@tokstudiow.pl", "Jan", "Kowalski");
     }
 
@@ -21,32 +23,32 @@ class PasswordPolicyTest {
 
     @Test
     void requiresAtLeastTwelveCharactersCountingPolishLettersOnce() {
-        assertThat(check("Kot-na-dach")).isEqualTo("Password must have at least 12 characters");
+        assertThat(check("Kot-na-dach")).isEqualTo(ErrorCode.PASSWORD_TOO_SHORT);
         assertThat(check("żółw-i-ślimak")).isNull();     // 13 znaków, choć więcej bajtów
     }
 
     @Test
     void rejectsPasswordLongerThanBcryptCanCheck() {
-        assertThat(check("ą".repeat(37))).isEqualTo("Password is too long");     // 74 bajty
+        assertThat(check("ą".repeat(37))).isEqualTo(ErrorCode.PASSWORD_TOO_LONG);     // 74 bajty
         assertThat(check("zielony-rower-".repeat(5) + "!?")).isNull();           // dokładnie 72 bajty
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"jan-ma-rower-2026", "KOWALSKI-rower-7", "rower-JK123456-xy", "kowalski z wisły"})
     void rejectsNameOrLoginRegardlessOfCase(String password) {
-        assertThat(check(password)).isEqualTo("Password must not contain your name or login");
+        assertThat(check(password)).isEqualTo(ErrorCode.PASSWORD_CONTAINS_PERSONAL_DATA);
     }
 
     @Test
     void comparesNamesWithoutPolishLetters() {
         assertThat(PasswordPolicy.violation("lucja-ma-rower!", "lz1@tokstudiow.pl", "Łucja", "Żak"))
-                .isEqualTo("Password must not contain your name or login");
+                .isEqualTo(ErrorCode.PASSWORD_CONTAINS_PERSONAL_DATA);
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"Tokstudiow-2026!", "MojeHasło-zimowe", "qwerty-rower-12", "aaaaaaaabbbbbbbb",
             "rower-123456-xyz", "Zaq12wsx-rower!"})
     void rejectsPasswordsFromAttackDictionaries(String password) {
-        assertThat(check(password)).isEqualTo("Password is too easy to guess");
+        assertThat(check(password)).isEqualTo(ErrorCode.PASSWORD_TOO_EASY);
     }
 }

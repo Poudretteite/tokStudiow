@@ -1,7 +1,10 @@
 package pl.tokstudiow.api.common;
 
-public class BusinessRuleException extends RuntimeException {
-    public BusinessRuleException(String message) {
-        super(message);
+import org.springframework.http.HttpStatus;
+
+public class BusinessRuleException extends ApiException {
+
+    public BusinessRuleException(ErrorCode code) {
+        super(HttpStatus.BAD_REQUEST, code);
     }
 }

@@ -110,7 +110,7 @@ class PartialGradeTest extends IntegrationTest {
         editItem(lecturerToken, itemId, "Kolokwium 1", "40", null).andExpect(status().isOk());
         editItem(lecturerToken, itemId, "Kolokwium 1", "41", null)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Total weight of assessment items cannot exceed 100%"));
+                .andExpect(jsonPath("$.code").value("ASSESSMENT_WEIGHTS_EXCEED_100"));
 
         createUser("Ada", "Admin", "admin@test.pl", Role.ADMIN);
         auditHistory("assessment_item", itemId, tokenFor("admin@test.pl"))
@@ -138,7 +138,7 @@ class PartialGradeTest extends IntegrationTest {
 
         deleteItem(lecturerToken, itemId)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Assessment item already has grades"));
+                .andExpect(jsonPath("$.code").value("ASSESSMENT_ITEM_HAS_GRADES"));
     }
 
     @Test
@@ -158,7 +158,7 @@ class PartialGradeTest extends IntegrationTest {
 
         editItem(lecturerToken, itemId, "Kolokwium", "40", null)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Assessment items are locked after final grade approval"));
+                .andExpect(jsonPath("$.code").value("ASSESSMENT_ITEMS_LOCKED"));
         deleteItem(lecturerToken, itemId).andExpect(status().isConflict());
     }
 

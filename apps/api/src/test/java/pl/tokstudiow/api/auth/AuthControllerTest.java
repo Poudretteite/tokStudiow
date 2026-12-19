@@ -16,7 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class AuthControllerTest extends IntegrationTest {
 
-    private static final String GENERIC_ERROR = "Invalid email or password";
+    private static final String GENERIC_ERROR = "INVALID_CREDENTIALS";
 
     @BeforeEach
     void setUp() {
@@ -46,21 +46,21 @@ class AuthControllerTest extends IntegrationTest {
     void wrongPasswordReturnsGeneric401() throws Exception {
         login("anna@test.pl", "wrong-password")
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.detail").value(GENERIC_ERROR));
+                .andExpect(jsonPath("$.code").value(GENERIC_ERROR));
     }
 
     @Test
     void unknownEmailReturnsSameResponseAsWrongPassword() throws Exception {
         login("nobody@test.pl", PASSWORD)
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.detail").value(GENERIC_ERROR));
+                .andExpect(jsonPath("$.code").value(GENERIC_ERROR));
     }
 
     @Test
     void inactiveAccountCannotLogIn() throws Exception {
         login("jan@test.pl", PASSWORD)
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.detail").value(GENERIC_ERROR));
+                .andExpect(jsonPath("$.code").value(GENERIC_ERROR));
     }
 
     @Test

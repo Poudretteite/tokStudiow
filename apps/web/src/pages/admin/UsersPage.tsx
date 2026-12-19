@@ -272,7 +272,7 @@ function NewUserForm({ faculties }: { faculties: Faculty[] }) {
                                 label="Numer albumu"
                                 required
                                 maxLength={20}
-                                pattern="[0-9A-Za-z/\-]{1,20}"
+                                pattern="[0-9A-Za-z\/\-]{1,20}"
                                 value={albumNumber}
                                 onChange={(e) => setAlbumNumber(e.currentTarget.value)}
                             />
