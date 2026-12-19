@@ -1,5 +1,4 @@
-import { ApiError } from '@tokstudiow/shared/api/apiError';
-import type { RowError, ScheduleConflict } from '@tokstudiow/shared/api/types';
+import { ApiError, apiErrorFrom } from '@tokstudiow/shared/api/apiError';
 
 // web importuje ApiError stąd, razem z api(); sama klasa jest wspólna z aplikacją mobilną
 export { ApiError };
@@ -61,7 +60,6 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
 
     const response = await fetch(path, { ...init, headers });
 
-    // Token dostępu wygasł (15 min) – odśwież raz i powtórz żądanie
     if (response.status === 401) {
         // Token dostępu wygasł (15 min) – odśwież raz i powtórz żądanie
         if (retry && (await refreshAccessToken())) {
@@ -71,27 +69,10 @@ export async function api<T>(path: string, init: RequestInit = {}, retry = true)
         onSessionExpired?.();
     }
     if (!response.ok) {
-        const { code, detail, rows, conflicts } = await errorBody(response);
-        throw new ApiError(response.status, code, detail, rows, conflicts);
+        throw await apiErrorFrom(response);
     }
     if (response.status === 204) {
         return undefined as T;
     }
     return response.json() as Promise<T>;
-}
-
-async function errorBody(
-    response: Response,
-): Promise<{ code: string | null; detail: string; rows: RowError[]; conflicts: ScheduleConflict[] }> {
-    try {
-        const body = await response.json();
-        return {
-            code: typeof body.code === 'string' ? body.code : null,
-            detail: body.detail ?? response.statusText,
-            rows: Array.isArray(body.rows) ? body.rows : [],
-            conflicts: Array.isArray(body.conflicts) ? body.conflicts : [],
-        };
-    } catch {
-        return { code: null, detail: response.statusText, rows: [], conflicts: [] };
-    }
 }

@@ -49,12 +49,14 @@ jobs:
           node-version: 22
           cache: npm
 
-      # npm workspaces: apps/web i packages/shared, jeden lockfile w katalogu głównym
+      # npm workspaces: apps/web, apps/mobile i packages/shared, jeden lockfile w katalogu głównym
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # paczka JS aplikacji mobilnej (Metro): czy importy, także z packages/shared, się rozwiązują
+      - run: npm run bundle --workspace mobile
       - run: npm audit --audit-level=high
 
   images:

@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "packages/shared",
-    "apps/web"
+    "apps/web",
+    "apps/mobile"
   ],
   "scripts": {
     "lint": "npm run lint --workspaces",
