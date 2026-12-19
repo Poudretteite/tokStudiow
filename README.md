@@ -110,8 +110,21 @@ i wylogowanie. Konta z hasłem startowym zmieniają je w przeglądarce; dziekana
 
 Domyślny adres API to `http://10.0.2.2:8081` w emulatorze Androida (tak emulator widzi komputer)
 i `http://localhost:8081` w symulatorze iOS. Inny adres, np. backend z `./gradlew bootRun` (port 8080), ustawia
-`EXPO_PUBLIC_API_URL` w `apps/mobile/.env.local` (wzór: `.env.example`). Telefon w tej samej sieci Wi-Fi potrzebuje
-adresu IP komputera, a port frontendu w Dockerze słucha na razie tylko na `127.0.0.1`.
+`EXPO_PUBLIC_API_URL` w `apps/mobile/.env.local` (wzór: `.env.example`).
+
+### Aplikacja mobilna na telefonie
+
+Telefon i komputer muszą być w tej samej sieci Wi-Fi. Domyślnie port 8081 słucha tylko na tym komputerze, więc:
+
+1. W `.env` w katalogu głównym ustaw `WEB_BIND=0.0.0.0` i uruchom ponownie: `docker compose --profile app up -d`.
+2. Sprawdź adres IP komputera w sieci Wi-Fi (Windows: `ipconfig`, pole „Adres IPv4”), np. `192.168.1.20`.
+3. W `apps/mobile/.env.local` wpisz `EXPO_PUBLIC_API_URL=http://192.168.1.20:8081` i uruchom `npm start` w `apps/mobile`.
+4. Na telefonie otwórz w przeglądarce `http://192.168.1.20:8081` – jeśli strona logowania się nie pokazuje, port blokuje
+   zapora systemu (Windows przy pierwszym udostępnieniu zwykle pyta o zgodę dla Dockera – wybierz sieć prywatną).
+5. Zeskanuj kod QR z terminala aplikacją Expo Go.
+
+Ruch idzie zwykłym HTTP, więc rób to tylko w zaufanej sieci (dom, nie publiczne Wi-Fi) i po pracy wróć do
+`WEB_BIND=127.0.0.1`.
 
 Sesja: API bez nagłówka `X-Client: web` oddaje refresh token w treści odpowiedzi. Aplikacja trzyma go w SecureStore
 (Keychain / Keystore, tylko na tym urządzeniu), a token dostępu tylko w pamięci. Wylogowanie unieważnia go na serwerze.
