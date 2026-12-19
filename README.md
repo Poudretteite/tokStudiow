@@ -28,6 +28,7 @@ Aplikacja webowa odwzorowująca uczelniany system zarządzania tokiem studiów, 
 
 ## Stack
 - Frontend: React 19, TypeScript, Tailwind CSS, TanStack Query, Vite, Vitest
+- Aplikacja mobilna: Expo (React Native), TypeScript, TanStack Query, Expo SecureStore
 - Backend: Java 21, Spring Boot 4, Spring Security, Gradle
 - Baza danych: PostgreSQL 17, migracje Flyway
 - Testy: JUnit 5, Testcontainers, Vitest
@@ -37,16 +38,18 @@ Aplikacja webowa odwzorowująca uczelniany system zarządzania tokiem studiów, 
 ```
 apps/
 ├── api/    backend (Spring Boot) + Dockerfile
-└── web/    frontend (React) + Dockerfile i konfiguracja nginx
+├── web/    frontend (React) + Dockerfile i konfiguracja nginx
+└── mobile/ aplikacja mobilna (Expo, React Native)
 packages/
-└── shared/ wspólny kod webu i przyszłej aplikacji mobilnej (TypeScript)
+└── shared/ wspólny kod webu i aplikacji mobilnej (TypeScript)
 compose.yaml    baza do pracy lokalnej albo cały system (profil app)
 ```
 
 Część frontendu, która nie zależy od przeglądarki, jest w `packages/shared` (npm workspaces, jeden
 `package-lock.json` w katalogu głównym): typy API, klasa błędu i polskie komunikaty po kodach, etykiety, oceny,
-plan zajęć z tygodniami A/B, terminy i zasady hasła. Web importuje je jako `@tokstudiow/shared/...`;
-komponenty React i obsługa sesji (ciasteczko w przeglądarce) zostają w `apps/web`.
+plan zajęć z tygodniami A/B, terminy i zasady hasła. Web i aplikacja mobilna importują je jako
+`@tokstudiow/shared/...`; komponenty i obsługa sesji są osobno w każdej aplikacji (web: ciasteczko w przeglądarce,
+mobile: refresh token w SecureStore).
 
 ## Uruchomienie lokalne
 Wymagania: Docker Desktop, JDK 21, Node.js 22+.
@@ -87,10 +90,31 @@ Wymagania: Docker Desktop, JDK 21, Node.js 22+.
 
 4. Frontend (http://localhost:5173):
    ```bash
-   npm install        # w katalogu głównym – instaluje web i wspólny pakiet
+   npm install        # w katalogu głównym – instaluje web, aplikację mobilną i wspólny pakiet
    cd apps/web
    npm run dev
    ```
+
+## Aplikacja mobilna
+
+Szkielet: logowanie, plan zajęć na bieżący tydzień (student i prowadzący, z zajęciami odwołanymi i dodatkowymi)
+i wylogowanie. Konta z hasłem startowym zmieniają je w przeglądarce; dziekanat i administrator korzystają z webu.
+
+1. Uruchom cały system w Dockerze (niżej) – aplikacja łączy się z API przez nginx na porcie 8081.
+2. Uruchom aplikację:
+   ```bash
+   npm install        # w katalogu głównym, jeśli jeszcze nie
+   cd apps/mobile
+   npm run android    # emulator Androida (Android Studio); albo npm start i kod QR w Expo Go
+   ```
+
+Domyślny adres API to `http://10.0.2.2:8081` w emulatorze Androida (tak emulator widzi komputer)
+i `http://localhost:8081` w symulatorze iOS. Inny adres, np. backend z `./gradlew bootRun` (port 8080), ustawia
+`EXPO_PUBLIC_API_URL` w `apps/mobile/.env.local` (wzór: `.env.example`). Telefon w tej samej sieci Wi-Fi potrzebuje
+adresu IP komputera, a port frontendu w Dockerze słucha na razie tylko na `127.0.0.1`.
+
+Sesja: API bez nagłówka `X-Client: web` oddaje refresh token w treści odpowiedzi. Aplikacja trzyma go w SecureStore
+(Keychain / Keystore, tylko na tym urządzeniu), a token dostępu tylko w pamięci. Wylogowanie unieważnia go na serwerze.
 
 ## Cały system w Dockerze
 ```bash
@@ -121,6 +145,6 @@ cd apps/api
 ./gradlew unitTest   # same testy jednostkowe, kilka sekund
 ./gradlew test       # wszystkie, także integracyjne
 cd ../..
-npm test             # web i wspólny pakiet
+npm test             # web, aplikacja mobilna i wspólny pakiet
 ```
 Testy integracyjne uruchamiają tymczasową bazę PostgreSQL w kontenerze, więc Docker musi być włączony.

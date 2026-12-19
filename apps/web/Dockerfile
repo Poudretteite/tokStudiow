@@ -8,7 +8,9 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 COPY apps/web/package.json apps/web/
 COPY packages/shared/package.json packages/shared/
-RUN npm ci
+COPY apps/mobile/package.json apps/mobile/
+# tylko zależności webu (i wspólnego pakietu) – bez Expo i React Native
+RUN npm ci --workspace web
 COPY packages/shared packages/shared
 COPY apps/web apps/web
 RUN npm run build --workspace web

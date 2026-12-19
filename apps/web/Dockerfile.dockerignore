@@ -5,6 +5,8 @@
 !package-lock.json
 !apps/web
 !packages/shared
+# z aplikacji mobilnej tylko package.json – npm ci musi znać wszystkie workspace’y z lockfile
+!apps/mobile/package.json
 
 **/node_modules
 **/dist
