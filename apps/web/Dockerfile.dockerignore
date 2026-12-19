@@ -1,0 +1,13 @@
+# Kontekst to cały katalog repozytorium – do obrazu frontendu trafia tylko to, co wymienione niżej
+# (bez backendu, .git i .env)
+*
+!package.json
+!package-lock.json
+!apps/web
+!packages/shared
+
+**/node_modules
+**/dist
+**/coverage
+**/*.log
+**/*.tsbuildinfo

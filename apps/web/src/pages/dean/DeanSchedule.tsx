@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { ApiError, api } from '../../api/client';
-import type { ClassGroup, Room, ScheduleEntry, WeekFrequency } from '../../api/types';
+import type { ClassGroup, Room, ScheduleEntry, WeekFrequency } from '@tokstudiow/shared/api/types';
 import { Panel } from '../../components/Panel';
 import { QueryState } from '../../components/QueryState';
 import { Alert } from '../../components/ui/Alert';
@@ -9,7 +9,7 @@ import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Select';
 import { Table, Td, Th, Tr } from '../../components/ui/Table';
 import { TextField } from '../../components/ui/TextField';
-import { errorMessage } from '../../i18n/errors';
+import { errorMessage } from '@tokstudiow/shared/i18n/errors';
 import {
     DAYS,
     FREQUENCY_LABELS,
@@ -21,7 +21,7 @@ import {
     toMinutes,
     weekLetter,
     weekMonday,
-} from '../../lib/schedule';
+} from '@tokstudiow/shared/lib/schedule';
 
 /** Domyślna długość zajęć: dwie godziny lekcyjne. */
 const DEFAULT_MINUTES = 90;

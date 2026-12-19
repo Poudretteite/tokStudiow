@@ -1,0 +1,14 @@
+{
+  "name": "tokstudiow",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "apps/web"
+  ],
+  "scripts": {
+    "lint": "npm run lint --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test --workspaces",
+    "build": "npm run build --workspace web"
+  }
+}

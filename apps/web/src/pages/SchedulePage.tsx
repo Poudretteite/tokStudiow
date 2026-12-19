@@ -2,14 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import type { Schedule } from '../api/types';
+import type { Schedule } from '@tokstudiow/shared/api/types';
 import { PageHeader } from '../components/PageHeader';
 import { Panel } from '../components/Panel';
 import { QueryState } from '../components/QueryState';
 import { Timetable } from '../components/Timetable';
 import { Button } from '../components/ui/Button';
-import { formatDate } from '../i18n/format';
-import { termWeek, todayIso, weekLetter, weekMonday, weekPlan } from '../lib/schedule';
+import { formatDate } from '@tokstudiow/shared/i18n/format';
+import { termWeek, todayIso, weekLetter, weekMonday, weekPlan } from '@tokstudiow/shared/lib/schedule';
 
 type View = 'week' | 'term';
 

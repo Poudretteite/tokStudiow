@@ -58,6 +58,16 @@ function tooEasy(password: string): boolean {
     return new Set(Array.from(password)).size < MIN_DISTINCT || COMMON_FRAGMENTS.some((f) => normalized.includes(f));
 }
 
+/** Długość w bajtach UTF-8 – tak liczy BCrypt na serwerze; bez TextEncoder, którego nie ma w każdym środowisku. */
+export function utf8Length(text: string): number {
+    let bytes = 0;
+    for (const char of text) {
+        const code = char.codePointAt(0) ?? 0;
+        bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+    }
+    return bytes;
+}
+
 /** Lista zasad z informacją, które są już spełnione – do podpowiedzi pod polem hasła. */
 export function passwordRules(password: string, owner: PasswordOwner): PasswordRule[] {
     return [
@@ -65,7 +75,7 @@ export function passwordRules(password: string, owner: PasswordOwner): PasswordR
         {
             id: 'maxBytes',
             label: 'nie dłuższe niż 72 bajty (ok. 70 znaków)',
-            ok: new TextEncoder().encode(password).length <= MAX_BYTES,
+            ok: utf8Length(password) <= MAX_BYTES,
         },
         { id: 'personal', label: 'bez imienia, nazwiska i loginu', ok: password !== '' && !containsPersonalData(password, owner) },
         {

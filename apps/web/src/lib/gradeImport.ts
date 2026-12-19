@@ -4,10 +4,10 @@
  * do elementów zaliczenia po nagłówku albo ręcznie. Serwer sprawdza każdy wpis jeszcze raz.
  */
 
-import type { AssessmentItem, GradeValue, GradingScale, PartialGrade, RosterEntry } from '../api/types';
-import { parseGrade } from '../i18n/grades';
+import type { AssessmentItem, GradeValue, GradingScale, PartialGrade, RosterEntry } from '@tokstudiow/shared/api/types';
+import { parseGrade } from '@tokstudiow/shared/i18n/grades';
 import { splitTable } from './csv';
-import { splitAttempts } from './attempts';
+import { splitAttempts } from '@tokstudiow/shared/lib/attempts';
 
 /** Limity serwera: kolumn w jednym imporcie i ocen łącznie. */
 export const MAX_IMPORT_COLUMNS = 30;

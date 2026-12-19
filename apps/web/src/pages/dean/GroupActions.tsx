@@ -2,14 +2,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiError, api } from '../../api/client';
-import type { ClassGroup, Lecturer, RosterEntry } from '../../api/types';
+import type { ClassGroup, Lecturer, RosterEntry } from '@tokstudiow/shared/api/types';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { Select } from '../../components/ui/Select';
 import { TextField } from '../../components/ui/TextField';
-import { errorMessage } from '../../i18n/errors';
-import { conflictText } from '../../lib/schedule';
+import { errorMessage } from '@tokstudiow/shared/i18n/errors';
+import { conflictText } from '@tokstudiow/shared/lib/schedule';
 
 /** Przyciski „Zmień grupę” i „Usuń grupę” pod nagłówkiem grupy w dziekanacie. */
 export function GroupActions({ group, enrolled }: { group: ClassGroup; enrolled: number | null }) {

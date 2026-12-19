@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import type { Course, Faculty, FieldOfStudy, GradingScale } from '../../api/types';
-import { LEVEL_LABELS, MODE_LABELS } from '../../i18n/labels';
+import type { Course, Faculty, FieldOfStudy, GradingScale } from '@tokstudiow/shared/api/types';
+import { LEVEL_LABELS, MODE_LABELS } from '@tokstudiow/shared/i18n/labels';
 
 export function fieldLabel(field: FieldOfStudy): string {
     return `${field.name}, ${LEVEL_LABELS[field.level]}, ${MODE_LABELS[field.mode]}`;

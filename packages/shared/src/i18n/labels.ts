@@ -46,13 +46,6 @@ export const ATTENDANCE_SHORT: Record<AttendanceStatus, string> = {
     EXCUSED: 'U',
 };
 
-export const ATTENDANCE_CLASSES: Record<AttendanceStatus, string> = {
-    PRESENT: 'text-green-700',
-    ABSENT: 'text-red-700',
-    LATE: 'text-amber-700',
-    EXCUSED: 'text-blue-700',
-};
-
 export const STUDY_STATUS_LABELS: Record<StudyStatus, string> = {
     ACTIVE: 'aktywny',
     DEAN_LEAVE: 'urlop dziekański',

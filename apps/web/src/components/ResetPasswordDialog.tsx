@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api/client';
-import type { PasswordReset } from '../api/types';
-import { errorMessage } from '../i18n/errors';
+import type { PasswordReset } from '@tokstudiow/shared/api/types';
+import { errorMessage } from '@tokstudiow/shared/i18n/errors';
 import { Alert } from './ui/Alert';
 import { Button } from './ui/Button';
 import { Dialog } from './ui/Dialog';

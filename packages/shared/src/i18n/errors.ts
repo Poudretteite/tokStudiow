@@ -1,4 +1,4 @@
-import { ApiError } from '../api/client';
+import { ApiError } from '../api/apiError';
 
 /**
  * Polskie komunikaty dla stałych kodów błędów API (enum ErrorCode na serwerze).

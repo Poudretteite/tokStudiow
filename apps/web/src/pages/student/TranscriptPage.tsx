@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import type { StudyTranscript } from '../../api/types';
+import type { StudyTranscript } from '@tokstudiow/shared/api/types';
 import { PageHeader } from '../../components/PageHeader';
 import { Panel } from '../../components/Panel';
 import { QueryState } from '../../components/QueryState';
 import { Table, Td, Th, Tr } from '../../components/ui/Table';
-import { formatAverage } from '../../i18n/format';
-import { ATTEMPT_LABELS, COMPONENT_LABELS } from '../../i18n/labels';
+import { formatAverage } from '@tokstudiow/shared/i18n/format';
+import { ATTEMPT_LABELS, COMPONENT_LABELS } from '@tokstudiow/shared/i18n/labels';
 
 export function TranscriptPage() {
     const query = useQuery({

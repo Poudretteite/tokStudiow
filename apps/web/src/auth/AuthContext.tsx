@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, refreshAccessToken, setAccessToken, setSessionExpiredHandler } from '../api/client';
-import type { Me } from '../api/types';
-import { loginErrorMessage } from '../lib/loginError';
+import type { Me } from '@tokstudiow/shared/api/types';
+import { loginErrorMessage } from '@tokstudiow/shared/lib/loginError';
 
 interface AuthState {
     user: Me | null;

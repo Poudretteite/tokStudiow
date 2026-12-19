@@ -1,14 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { api } from '../../api/client';
-import type { AssessmentItem, ClassGroup, MyAttendance, PartialGrade } from '../../api/types';
+import type { AssessmentItem, ClassGroup, MyAttendance, PartialGrade } from '@tokstudiow/shared/api/types';
 import { PageHeader } from '../../components/PageHeader';
 import { Panel } from '../../components/Panel';
 import { QueryState } from '../../components/QueryState';
 import { Table, Td, Th, Tr } from '../../components/ui/Table';
 import { Tabs } from '../../components/ui/Tabs';
-import { formatDate, formatTime } from '../../i18n/format';
-import { ATTENDANCE_CLASSES, ATTENDANCE_LABELS, COMPONENT_LABELS } from '../../i18n/labels';
+import { formatDate, formatTime } from '@tokstudiow/shared/i18n/format';
+import { ATTENDANCE_LABELS, COMPONENT_LABELS } from '@tokstudiow/shared/i18n/labels';
+import { ATTENDANCE_CLASSES } from '../../lib/attendanceClasses';
 
 export function GroupDetailsPage() {
     const groupId = encodeURIComponent(useParams().groupId ?? '');

@@ -39,11 +39,8 @@ jobs:
           name: test-report
           path: apps/api/build/reports/tests/test
   frontend:
-    name: Frontend – lint, testy i build
+    name: Frontend i wspólny pakiet – lint, typy, testy i build
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/web
     steps:
       - uses: actions/checkout@v4
 
@@ -51,10 +48,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: apps/web/package-lock.json
 
+      # npm workspaces: apps/web i packages/shared, jeden lockfile w katalogu głównym
       - run: npm ci
-      - run: npm run lint --if-present
+      - run: npm run lint
+      - run: npm run typecheck
       - run: npm test
       - run: npm run build
       - run: npm audit --audit-level=high
@@ -69,7 +67,7 @@ jobs:
         run: docker build --pull -t tokstudiow-api apps/api
 
       - name: Obraz frontendu
-        run: docker build --pull -t tokstudiow-web apps/web
+        run: docker build --pull -f apps/web/Dockerfile -t tokstudiow-web .
 
       - name: Konfiguracja nginx
         run: >

@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/client';
-import type { Announcement } from '../api/types';
-import { errorMessage } from '../i18n/errors';
-import { formatInstant } from '../i18n/format';
-import { ANNOUNCEMENTS_KEY, targetLabel, wasEdited } from '../lib/announcements';
+import type { Announcement } from '@tokstudiow/shared/api/types';
+import { errorMessage } from '@tokstudiow/shared/i18n/errors';
+import { formatInstant } from '@tokstudiow/shared/i18n/format';
+import { ANNOUNCEMENTS_KEY, targetLabel, wasEdited } from '@tokstudiow/shared/lib/announcements';
 import { Alert } from './ui/Alert';
 import { Button } from './ui/Button';
 import { Dialog } from './ui/Dialog';

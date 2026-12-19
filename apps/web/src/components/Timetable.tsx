@@ -10,7 +10,7 @@ import {
     toMinutes,
     visibleDays,
     type PlanItem,
-} from '../lib/schedule';
+} from '@tokstudiow/shared/lib/schedule';
 
 /** Wysokość jednej minuty w siatce (px): 90 minut zajęć mieści czas, nazwę, salę, częstotliwość i prowadzącego. */
 const MINUTE_PX = 1;

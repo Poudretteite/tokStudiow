@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPasswordAcceptable, passwordRules } from './passwordPolicy';
+import { isPasswordAcceptable, passwordRules, utf8Length } from './passwordPolicy';
 
 const jan = { email: 'jk123456@tokstudiow.pl', firstName: 'Jan', lastName: 'Kowalski' };
 const failed = (password: string, owner = jan) =>
@@ -38,5 +38,21 @@ describe('passwordRules (te same przypadki co PasswordPolicyTest na serwerze)', 
 
     it('marks every rule as not met for an empty field', () => {
         expect(failed('')).toEqual(['length', 'personal', 'common']);
+    });
+
+    it('counts UTF-8 bytes like BCrypt on the server', () => {
+        // wartości z TextEncoder; 72 bajty to granica BCrypt
+        const cases: [string, number][] = [
+            ['', 0],
+            ['abc', 3],
+            ['zażółć gęślą jaźń', 26],
+            ['€uro', 6],
+            ['😀 emoji', 10],
+            ['ą'.repeat(36), 72],
+            ['\ud800 samotny', 11],
+        ];
+        for (const [text, bytes] of cases) {
+            expect(utf8Length(text)).toBe(bytes);
+        }
     });
 });
