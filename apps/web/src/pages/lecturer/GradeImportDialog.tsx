@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { api } from '../../api/client';
-import type { AssessmentItem, FinalGradeSheetRow, GradingScale, PartialGrade, RosterEntry } from '../../api/types';
+import type { AssessmentItem, FinalGradeSheetRow, GradingScale, PartialGrade, RosterEntry } from '@tokstudiow/shared/api/types';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { Table, Td, Th, Tr } from '../../components/ui/Table';
-import { errorMessage } from '../../i18n/errors';
+import { errorMessage } from '@tokstudiow/shared/i18n/errors';
 import { decodeCsv } from '../../lib/csv';
 import { checkImport, readSheet, type CheckedCell } from '../../lib/gradeImport';
 

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/client';
-import type { Announcement, AnnouncementTarget } from '../api/types';
+import type { Announcement, AnnouncementTarget } from '@tokstudiow/shared/api/types';
 import { useAuth } from '../auth/AuthContext';
 import { AnnouncementList, ContentField } from '../components/AnnouncementList';
 import { PageHeader } from '../components/PageHeader';
@@ -11,8 +11,8 @@ import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { Select } from '../components/ui/Select';
 import { TextField } from '../components/ui/TextField';
-import { errorMessage } from '../i18n/errors';
-import { ANNOUNCEMENTS_KEY, sortTargets, targetLabel } from '../lib/announcements';
+import { errorMessage } from '@tokstudiow/shared/i18n/errors';
+import { ANNOUNCEMENTS_KEY, sortTargets, targetLabel } from '@tokstudiow/shared/lib/announcements';
 
 /** Ogłoszenia: tablica dla każdego, a dla prowadzących, dziekanatu i administratora – także pisanie. */
 export function AnnouncementsPage() {

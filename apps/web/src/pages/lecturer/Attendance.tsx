@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { api } from '../../api/client.ts';
-import type { AttendanceStatus, ClassGroup, ClassSession, GroupAttendance, RosterEntry } from '../../api/types.ts';
+import type { AttendanceStatus, ClassGroup, ClassSession, GroupAttendance, RosterEntry } from '@tokstudiow/shared/api/types';
 import { Panel } from '../../components/Panel.tsx';
 import { QueryState } from '../../components/QueryState.tsx';
 import { Alert } from '../../components/ui/Alert.tsx';
@@ -9,9 +9,10 @@ import { Button } from '../../components/ui/Button.tsx';
 import { Dialog } from '../../components/ui/Dialog.tsx';
 import { Table, Td, Th, Tr } from '../../components/ui/Table.tsx';
 import { TextField } from '../../components/ui/TextField.tsx';
-import { errorMessage } from '../../i18n/errors.ts';
-import { formatDate, formatTime } from '../../i18n/format.ts';
-import { ATTENDANCE_CLASSES, ATTENDANCE_LABELS, ATTENDANCE_SHORT } from '../../i18n/labels.ts';
+import { errorMessage } from '@tokstudiow/shared/i18n/errors';
+import { formatDate, formatTime } from '@tokstudiow/shared/i18n/format';
+import { ATTENDANCE_LABELS, ATTENDANCE_SHORT } from '@tokstudiow/shared/i18n/labels';
+import { ATTENDANCE_CLASSES } from '../../lib/attendanceClasses';
 
 const CYCLE: AttendanceStatus[] = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'];
 const BY_KEY: Record<string, AttendanceStatus> = { o: 'PRESENT', n: 'ABSENT', s: 'LATE', u: 'EXCUSED' };

@@ -5,8 +5,8 @@ import { Panel } from '../components/Panel';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { TextField } from '../components/ui/TextField';
-import { errorMessage } from '../i18n/errors';
-import { isPasswordAcceptable, passwordRules } from '../lib/passwordPolicy';
+import { errorMessage } from '@tokstudiow/shared/i18n/errors';
+import { isPasswordAcceptable, passwordRules } from '@tokstudiow/shared/lib/passwordPolicy';
 
 /**
  * Zmiana własnego hasła. Z `forced` – po zalogowaniu hasłem startowym, zanim użytkownik

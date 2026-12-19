@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { api } from '../../api/client';
-import type { ClassGroup } from '../../api/types';
+import type { ClassGroup } from '@tokstudiow/shared/api/types';
 import { PageHeader } from '../../components/PageHeader';
 import { Panel } from '../../components/Panel';
 import { QueryState } from '../../components/QueryState';
 import { Table, Td, Th, Tr } from '../../components/ui/Table';
-import { COMPONENT_LABELS } from '../../i18n/labels';
+import { COMPONENT_LABELS } from '@tokstudiow/shared/i18n/labels';
 
 export function MyGroupsPage() {
     const query = useQuery({ queryKey: ['me', 'groups'], queryFn: () => api<ClassGroup[]>('/api/me/groups') });

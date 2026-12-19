@@ -2,15 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api/client';
-import type { Announcement, Study } from '../api/types';
+import type { Announcement, Study } from '@tokstudiow/shared/api/types';
 import { useAuth } from '../auth/AuthContext';
 import { AnnouncementList } from '../components/AnnouncementList';
-import { ANNOUNCEMENTS_KEY } from '../lib/announcements';
+import { ANNOUNCEMENTS_KEY } from '@tokstudiow/shared/lib/announcements';
 import { PageHeader } from '../components/PageHeader';
 import { Panel } from '../components/Panel';
 import { QueryState } from '../components/QueryState';
 import { Table, Td, Th, Tr } from '../components/ui/Table';
-import { ROLE_LABELS, STUDY_STATUS_LABELS } from '../i18n/labels';
+import { ROLE_LABELS, STUDY_STATUS_LABELS } from '@tokstudiow/shared/i18n/labels';
 
 export function HomePage() {
     const { user } = useAuth();

@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
-import type { FieldOfStudy, StudyLevel, StudyMode } from '../../api/types';
+import type { FieldOfStudy, StudyLevel, StudyMode } from '@tokstudiow/shared/api/types';
 import { Panel } from '../../components/Panel';
 import { QueryState } from '../../components/QueryState';
 import { Alert } from '../../components/ui/Alert';
@@ -10,8 +10,8 @@ import { Dialog } from '../../components/ui/Dialog';
 import { Select } from '../../components/ui/Select';
 import { Table, Td, Th, Tr } from '../../components/ui/Table';
 import { TextField } from '../../components/ui/TextField';
-import { errorMessage } from '../../i18n/errors';
-import { LEVEL_LABELS, MODE_LABELS } from '../../i18n/labels';
+import { errorMessage } from '@tokstudiow/shared/i18n/errors';
+import { LEVEL_LABELS, MODE_LABELS } from '@tokstudiow/shared/i18n/labels';
 import { fieldLabel, useFields, useRefreshStructure } from './structure';
 
 /** Kierunki wydziału. Nowy kierunek dostaje typową liczbę semestrów dla swojego stopnia. */

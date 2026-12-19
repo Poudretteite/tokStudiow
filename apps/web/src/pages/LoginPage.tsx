@@ -5,7 +5,7 @@ import { Seal } from '../components/Seal';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { TextField } from '../components/ui/TextField';
-import { loginErrorMessage } from '../lib/loginError';
+import { loginErrorMessage } from '@tokstudiow/shared/lib/loginError';
 
 export function LoginPage() {
     const { user, login } = useAuth();

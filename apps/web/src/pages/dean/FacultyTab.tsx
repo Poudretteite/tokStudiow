@@ -1,13 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
-import type { Faculty } from '../../api/types';
+import type { Faculty } from '@tokstudiow/shared/api/types';
 import { Panel } from '../../components/Panel';
 import { QueryState } from '../../components/QueryState';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/TextField';
-import { errorMessage } from '../../i18n/errors';
+import { errorMessage } from '@tokstudiow/shared/i18n/errors';
 import { useFaculty, useRefreshStructure } from './structure';
 
 /** Nazwa i skrót własnego wydziału. Nowe wydziały zakłada administrator. */

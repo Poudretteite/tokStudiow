@@ -38,8 +38,15 @@ Aplikacja webowa odwzorowująca uczelniany system zarządzania tokiem studiów, 
 apps/
 ├── api/    backend (Spring Boot) + Dockerfile
 └── web/    frontend (React) + Dockerfile i konfiguracja nginx
+packages/
+└── shared/ wspólny kod webu i przyszłej aplikacji mobilnej (TypeScript)
 compose.yaml    baza do pracy lokalnej albo cały system (profil app)
 ```
+
+Część frontendu, która nie zależy od przeglądarki, jest w `packages/shared` (npm workspaces, jeden
+`package-lock.json` w katalogu głównym): typy API, klasa błędu i polskie komunikaty po kodach, etykiety, oceny,
+plan zajęć z tygodniami A/B, terminy i zasady hasła. Web importuje je jako `@tokstudiow/shared/...`;
+komponenty React i obsługa sesji (ciasteczko w przeglądarce) zostają w `apps/web`.
 
 ## Uruchomienie lokalne
 Wymagania: Docker Desktop, JDK 21, Node.js 22+.
@@ -80,8 +87,8 @@ Wymagania: Docker Desktop, JDK 21, Node.js 22+.
 
 4. Frontend (http://localhost:5173):
    ```bash
+   npm install        # w katalogu głównym – instaluje web i wspólny pakiet
    cd apps/web
-   npm install
    npm run dev
    ```
 
@@ -106,14 +113,14 @@ Każdy błąd ma ten sam format (`application/problem+json`, RFC 9457) i stały 
 
 Klient wybiera komunikat po `code`; `detail` jest tylko dla programisty i może się zmienić. Przy walidacji dochodzi
 `fields` (niepoprawne pola), przy imporcie `rows`, przy kolizji w planie `conflicts`. Lista kodów: `ErrorCode.java`,
-polskie komunikaty: `apps/web/src/i18n/errors.ts` (test pilnuje, żeby każdy kod miał tłumaczenie).
+polskie komunikaty: `packages/shared/src/i18n/errors.ts` (test pilnuje, żeby każdy kod miał tłumaczenie).
 
 ## Testy
 ```bash
 cd apps/api
 ./gradlew unitTest   # same testy jednostkowe, kilka sekund
 ./gradlew test       # wszystkie, także integracyjne
-cd ../web
-npm test
+cd ../..
+npm test             # web i wspólny pakiet
 ```
 Testy integracyjne uruchamiają tymczasową bazę PostgreSQL w kontenerze, więc Docker musi być włączony.

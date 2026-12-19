@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
-import type { StudyRecord, StudyStatus, UnassignedStudent } from '../../api/types';
+import type { StudyRecord, StudyStatus, UnassignedStudent } from '@tokstudiow/shared/api/types';
 import { useAuth } from '../../auth/AuthContext';
 import { PageHeader } from '../../components/PageHeader';
 import { ResetPasswordDialog } from '../../components/ResetPasswordDialog';
@@ -13,8 +13,8 @@ import { Dialog } from '../../components/ui/Dialog';
 import { Select } from '../../components/ui/Select';
 import { Table, Td, Th, Tr } from '../../components/ui/Table';
 import { TextField } from '../../components/ui/TextField';
-import { errorMessage } from '../../i18n/errors';
-import { STUDY_STATUS_LABELS } from '../../i18n/labels';
+import { errorMessage } from '@tokstudiow/shared/i18n/errors';
+import { STUDY_STATUS_LABELS } from '@tokstudiow/shared/i18n/labels';
 import { useFacultyCatalog } from './catalog';
 import { StudentImportPanel } from './StudentImportPanel';
 

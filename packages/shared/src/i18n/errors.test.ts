@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '../api/client';
-import serverCodes from '../../../api/src/main/java/pl/tokstudiow/api/common/ErrorCode.java?raw';
+import { ApiError } from '../api/apiError';
+import serverCodes from '../../../../apps/api/src/main/java/pl/tokstudiow/api/common/ErrorCode.java?raw';
 import { ERROR_MESSAGES, codeMessage, errorMessage } from './errors';
 
 describe('error messages', () => {

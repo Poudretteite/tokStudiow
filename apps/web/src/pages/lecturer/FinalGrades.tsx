@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { api } from '../../api/client';
-import type { ClassGroup, FinalGrade, FinalGradeSheetRow, GradeValue, GradingScale } from '../../api/types';
+import type { ClassGroup, FinalGrade, FinalGradeSheetRow, GradeValue, GradingScale } from '@tokstudiow/shared/api/types';
 import { Panel } from '../../components/Panel';
 import { QueryState } from '../../components/QueryState';
 import { Alert } from '../../components/ui/Alert';
@@ -9,11 +9,11 @@ import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { Table, Td, Th, Tr } from '../../components/ui/Table';
 import { TextField } from '../../components/ui/TextField';
-import { errorMessage } from '../../i18n/errors';
-import { formatAverage, formatDate } from '../../i18n/format';
-import { gradeHint, parseGrade } from '../../i18n/grades';
-import { ATTEMPT_LABELS } from '../../i18n/labels';
-import { finalGradeDeadline, lecturerMayCorrect, type SessionDates } from '../../lib/corrections';
+import { errorMessage } from '@tokstudiow/shared/i18n/errors';
+import { formatAverage, formatDate } from '@tokstudiow/shared/i18n/format';
+import { gradeHint, parseGrade } from '@tokstudiow/shared/i18n/grades';
+import { ATTEMPT_LABELS } from '@tokstudiow/shared/i18n/labels';
+import { finalGradeDeadline, lecturerMayCorrect, type SessionDates } from '@tokstudiow/shared/lib/corrections';
 
 export function FinalGrades({ group }: { group: ClassGroup }) {
     const groupId = encodeURIComponent(group.id);

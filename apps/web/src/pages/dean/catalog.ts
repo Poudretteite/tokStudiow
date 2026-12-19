@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../api/client';
-import type { AcademicTerm, Course, FieldOfStudy } from '../../api/types';
+import type { AcademicTerm, Course, FieldOfStudy } from '@tokstudiow/shared/api/types';
 
 /** Kierunki i przedmioty wydziału – do wyboru zajęć przy tworzeniu grupy. */
 export function useFacultyCatalog(facultyId: string | null) {

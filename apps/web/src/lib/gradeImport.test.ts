@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AssessmentItem, GradingScale, PartialGrade, RosterEntry } from '../api/types';
+import type { AssessmentItem, GradingScale, PartialGrade, RosterEntry } from '@tokstudiow/shared/api/types';
 import { checkImport, normalizeName, parseCell, readSheet, type ImportContext } from './gradeImport';
 
 const numeric: GradingScale = {

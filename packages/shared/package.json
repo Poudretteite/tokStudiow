@@ -1,0 +1,21 @@
+{
+  "name": "@tokstudiow/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Wspólny kod webu i aplikacji mobilnej: typy API, komunikaty błędów, etykiety, plan zajęć, zasady hasła",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "lint": "oxlint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "oxlint": "^1.90.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.0.5"
+  }
+}

@@ -1,8 +1,8 @@
 import { Link, NavLink, Outlet } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
-import type { Role } from '../api/types';
+import type { Role } from '@tokstudiow/shared/api/types';
 import { Seal } from '../components/Seal';
-import { ROLE_LABELS } from '../i18n/labels';
+import { ROLE_LABELS } from '@tokstudiow/shared/i18n/labels';
 import { ChangePasswordPage } from '../pages/ChangePasswordPage';
 
 const NAVIGATION: Record<Role, { label: string; to: string }[]> = {

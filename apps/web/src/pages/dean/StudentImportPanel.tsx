@@ -1,14 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ApiError, api } from '../../api/client';
-import type { FieldOfStudy, ImportedStudent } from '../../api/types';
+import type { FieldOfStudy, ImportedStudent } from '@tokstudiow/shared/api/types';
 import { Panel } from '../../components/Panel';
 import { Alert } from '../../components/ui/Alert';
 import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Select';
 import { Table, Td, Th, Tr } from '../../components/ui/Table';
 import { TextField } from '../../components/ui/TextField';
-import { codeMessage, errorMessage } from '../../i18n/errors';
+import { codeMessage, errorMessage } from '@tokstudiow/shared/i18n/errors';
 import {
     FIELD_LABELS,
     IMPORT_FIELDS,

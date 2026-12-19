@@ -1,4 +1,4 @@
-import type { AuditAction } from '../api/types';
+import type { AuditAction } from '@tokstudiow/shared/api/types';
 import {
     ATTEMPT_LABELS,
     ATTENDANCE_LABELS,
@@ -7,7 +7,7 @@ import {
     MODE_LABELS,
     ROLE_LABELS,
     STUDY_STATUS_LABELS,
-} from '../i18n/labels';
+} from '@tokstudiow/shared/i18n/labels';
 
 /** Polskie nazwy w dzienniku zdarzeń. Test audit.test.ts pilnuje, żeby znały wszystko, co zapisuje serwer. */
 

@@ -44,7 +44,10 @@ services:
 
   web:
     profiles: [app]
-    build: ./apps/web
+    build:
+      # kontekst z katalogu głównego: frontend korzysta ze wspólnego pakietu packages/shared
+      context: .
+      dockerfile: apps/web/Dockerfile
     restart: unless-stopped
     depends_on:
       - api
