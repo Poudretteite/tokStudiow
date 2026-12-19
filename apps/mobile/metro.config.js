@@ -6,7 +6,8 @@ const path = require('node:path');
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
-const appEntry = path.join(__dirname, 'index.ts');
+// dowolny plik aplikacji jako punkt startu – rozwiązywanie zaczyna się wtedy od apps/mobile/node_modules
+const appEntry = path.join(__dirname, 'package.json');
 const upstream = config.resolver.resolveRequest;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {

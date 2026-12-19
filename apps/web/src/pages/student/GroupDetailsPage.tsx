@@ -10,6 +10,7 @@ import { Tabs } from '../../components/ui/Tabs';
 import { formatDate, formatTime } from '@tokstudiow/shared/i18n/format';
 import { ATTENDANCE_LABELS, COMPONENT_LABELS } from '@tokstudiow/shared/i18n/labels';
 import { ATTENDANCE_CLASSES } from '../../lib/attendanceClasses';
+import { attendanceSummary, itemGrades, itemWeight } from '@tokstudiow/shared/lib/studentGroup';
 
 export function GroupDetailsPage() {
     const groupId = encodeURIComponent(useParams().groupId ?? '');
@@ -108,16 +109,11 @@ function GradesTable({ items, grades }: { items: AssessmentItem[]; grades: Parti
                 </tr>
                 </thead>
                 <tbody>
-                {items.map((item) => {
-                    const attempts = grades
-                        .filter((g) => g.assessmentItemId === item.id)
-                        .sort((a, b) => a.attempt - b.attempt);
-                    const current = attempts.at(-1);
-                    const earlier = attempts.slice(0, -1);
+                {itemGrades(items, grades).map(({ item, current, earlier }) => {
                     return (
                         <Tr key={item.id}>
                             <Td>{item.name}</Td>
-                            <Td>{item.gradingType === 'PASS_FAIL' ? 'zal/nzal' : `${item.weightPercent}%`}</Td>
+                            <Td>{itemWeight(item)}</Td>
                             <Td>
                                 {current ? (
                                     <>
@@ -147,11 +143,11 @@ function AttendanceTable({ records }: { records: MyAttendance[] }) {
     if (records.length === 0) {
         return <p className="text-muted">Prowadzący nie wpisał jeszcze obecności.</p>;
     }
-    const present = records.filter((r) => r.status === 'PRESENT' || r.status === 'LATE').length;
+    const { attended, total, percent } = attendanceSummary(records);
     return (
         <div className="flex flex-col gap-3">
             <p>
-                Obecność: {present} z {records.length} zajęć ({Math.round((present / records.length) * 100)}%)
+                Obecność: {attended} z {total} zajęć ({percent}%)
             </p>
             <Panel title="Lista obecności" flush>
                 <Table>
