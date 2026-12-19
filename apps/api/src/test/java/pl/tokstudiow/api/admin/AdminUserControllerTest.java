@@ -64,6 +64,16 @@ class AdminUserControllerTest extends IntegrationTest {
     }
 
     @Test
+    void passwordOverBcryptByteLimitIsRejectedWithCode() throws Exception {
+        // 40 znaków, ale 80 bajtów w UTF-8 – mieści się w @Size, a BCrypt by go nie przyjął
+        String polish = "ąę".repeat(20);
+
+        createUserViaApi(tokenFor("admin@test.pl"), newUserJson("jan@test.pl", "ADMIN", polish))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PASSWORD_TOO_LONG"));
+    }
+
+    @Test
     void shortPasswordIsRejected() throws Exception {
         createUserViaApi(tokenFor("admin@test.pl"), newUserJson("jan@test.pl", "ADMIN", "short"))
                 .andExpect(status().isBadRequest());
