@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router/js-tabs';
-import { useAuth } from '../../auth/AuthContext';
 import { colors } from '../../theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -12,11 +11,8 @@ function icon(name: IconName) {
     );
 }
 
-/** Dolne zakładki. „Moje zajęcia” są tylko dla studenta – prowadzący widzi plan i konto. */
+/** Dolne zakładki studenta: plan, zajęcia (oceny i obecności) i konto. */
 export default function TabsLayout() {
-    const { user } = useAuth();
-    const student = user?.role === 'STUDENT';
-
     return (
         <Tabs
             screenOptions={{
@@ -32,13 +28,7 @@ export default function TabsLayout() {
             />
             <Tabs.Screen
                 name="groups"
-                options={{
-                    title: 'Moje zajęcia',
-                    tabBarLabel: 'Zajęcia',
-                    tabBarIcon: icon('school-outline'),
-                    // null ukrywa zakładkę (i trasę) dla prowadzącego
-                    href: student ? undefined : null,
-                }}
+                options={{ title: 'Moje zajęcia', tabBarLabel: 'Zajęcia', tabBarIcon: icon('school-outline') }}
             />
             <Tabs.Screen name="account" options={{ title: 'Konto', tabBarIcon: icon('person-circle-outline') }} />
         </Tabs>
