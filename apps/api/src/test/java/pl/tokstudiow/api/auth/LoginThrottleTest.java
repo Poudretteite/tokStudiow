@@ -47,7 +47,7 @@ class LoginThrottleTest extends IntegrationTest {
 
         loginFrom("anna@test.pl", PASSWORD, "127.0.0.1")
                 .andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.detail").value("Too many attempts"))
+                .andExpect(jsonPath("$.code").value("TOO_MANY_ATTEMPTS"))
                 .andExpect(header().string(RETRY_AFTER, String.valueOf(15 * 60)));
     }
 

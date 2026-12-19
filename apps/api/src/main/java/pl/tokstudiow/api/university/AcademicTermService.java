@@ -6,6 +6,7 @@ import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
 import pl.tokstudiow.api.common.ConflictException;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.groups.ClassGroupRepository;
 
@@ -40,7 +41,7 @@ public class AcademicTermService {
     public AcademicTermResponse current() {
         return terms.findByCurrentTermTrue()
                 .map(AcademicTermResponse::from)
-                .orElseThrow(() -> new NotFoundException("No current academic term"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.NO_CURRENT_TERM));
     }
 
     @Transactional
@@ -48,10 +49,10 @@ public class AcademicTermService {
         Dates dates = Dates.of(request);
         String name = request.name().trim();
         if (terms.existsByNameIgnoreCase(name)) {
-            throw new ConflictException("Academic term with this name already exists");
+            throw new ConflictException(ErrorCode.TERM_NAME_TAKEN);
         }
         if (terms.existsOverlapping(dates.start(), dates.end())) {
-            throw new ConflictException("Academic term overlaps an existing term");
+            throw new ConflictException(ErrorCode.TERM_OVERLAPS);
         }
 
         AcademicTerm term = terms.save(new AcademicTerm(
@@ -68,18 +69,18 @@ public class AcademicTermService {
     @Transactional
     public AcademicTermResponse update(UUID id, AcademicTermRequest request) {
         AcademicTerm term = terms.findByIdForUpdate(id)
-                .orElseThrow(() -> new NotFoundException("Academic term not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.TERM_NOT_FOUND));
         Dates dates = Dates.of(request);
         String name = request.name().trim();
         if (terms.existsByNameIgnoreCaseAndIdNot(name, id)) {
-            throw new ConflictException("Academic term with this name already exists");
+            throw new ConflictException(ErrorCode.TERM_NAME_TAKEN);
         }
         if (terms.existsOverlappingOther(dates.start(), dates.end(), id)) {
-            throw new ConflictException("Academic term overlaps an existing term");
+            throw new ConflictException(ErrorCode.TERM_OVERLAPS);
         }
         boolean datesChanged = !dates.start().equals(term.getStartDate()) || !dates.end().equals(term.getEndDate());
         if (datesChanged && groups.existsByAcademicTermId(id)) {
-            throw new ConflictException("Term dates cannot change once the term has groups");
+            throw new ConflictException(ErrorCode.TERM_DATES_LOCKED);
         }
 
         Map<String, Object> before = snapshot(term);
@@ -92,12 +93,12 @@ public class AcademicTermService {
     @Transactional
     public void delete(UUID id) {
         AcademicTerm term = terms.findByIdForUpdate(id)
-                .orElseThrow(() -> new NotFoundException("Academic term not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.TERM_NOT_FOUND));
         if (term.isCurrentTerm()) {
-            throw new ConflictException("Current academic term cannot be deleted");
+            throw new ConflictException(ErrorCode.TERM_IS_CURRENT);
         }
         if (groups.existsByAcademicTermId(id)) {
-            throw new ConflictException("Academic term has groups");
+            throw new ConflictException(ErrorCode.TERM_HAS_GROUPS);
         }
         audit.record(AUDIT_ENTITY, id, AuditAction.DELETE, snapshot(term), null);
         terms.delete(term);
@@ -107,15 +108,15 @@ public class AcademicTermService {
     private record Dates(LocalDate start, LocalDate end, LocalDate sessionEnd, LocalDate retakeEnd) {
         static Dates of(AcademicTermRequest request) {
             if (!request.endDate().isAfter(request.startDate())) {
-                throw new BusinessRuleException("End date must be after start date");
+                throw new BusinessRuleException(ErrorCode.TERM_END_BEFORE_START);
             }
             LocalDate sessionEnd = request.examSessionEnd() == null ? request.endDate() : request.examSessionEnd();
             if (!sessionEnd.isAfter(request.startDate()) || sessionEnd.isAfter(request.endDate())) {
-                throw new BusinessRuleException("Exam session must end within the academic term");
+                throw new BusinessRuleException(ErrorCode.EXAM_SESSION_OUTSIDE_TERM);
             }
             LocalDate retakeEnd = request.retakeSessionEnd() == null ? sessionEnd : request.retakeSessionEnd();
             if (retakeEnd.isBefore(sessionEnd)) {
-                throw new BusinessRuleException("Retake session cannot end before the exam session");
+                throw new BusinessRuleException(ErrorCode.RETAKE_SESSION_BEFORE_EXAM_SESSION);
             }
             return new Dates(request.startDate(), request.endDate(), sessionEnd, retakeEnd);
         }
@@ -128,7 +129,7 @@ public class AcademicTermService {
     @Transactional
     public AcademicTermResponse makeCurrent(UUID id) {
         AcademicTerm term = terms.findById(id)
-                .orElseThrow(() -> new NotFoundException("Academic term not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.TERM_NOT_FOUND));
         if (term.isCurrentTerm()) {
             return AcademicTermResponse.from(term);
         }

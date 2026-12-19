@@ -301,6 +301,9 @@ export interface UnassignedStudent {
 export interface RowError {
     row: number;
     field: string;
+    /** stały kod błędu – tłumaczenie w i18n/errors.ts */
+    code: string;
+    /** angielski opis dla programisty */
     message: string;
 }
 

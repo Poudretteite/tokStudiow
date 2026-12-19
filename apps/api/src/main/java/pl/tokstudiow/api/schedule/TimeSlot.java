@@ -1,5 +1,8 @@
 package pl.tokstudiow.api.schedule;
 
+import org.jspecify.annotations.Nullable;
+import pl.tokstudiow.api.common.ErrorCode;
+
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -59,29 +62,29 @@ public record TimeSlot(int dayOfWeek, LocalTime start, LocalTime end, WeekFreque
     }
 
     /** Pierwszy błąd terminu albo null, gdy termin jest poprawny w semestrze o tylu tygodniach. */
-    public String problem(int termWeeks) {
+    public @Nullable ErrorCode problem(int termWeeks) {
         if (dayOfWeek < 1 || dayOfWeek > 7) {
-            return "Day of week must be between 1 and 7";
+            return ErrorCode.SCHEDULE_DAY_INVALID;
         }
         if (!start.isBefore(end)) {
-            return "Classes must end after they start";
+            return ErrorCode.SCHEDULE_END_BEFORE_START;
         }
         if (start.isBefore(EARLIEST_START) || end.isAfter(LATEST_END)) {
-            return "Classes must fit between 7:00 and 21:00";
+            return ErrorCode.SCHEDULE_OUTSIDE_OPENING_HOURS;
         }
         if (start.getMinute() % MINUTE_STEP != 0 || end.getMinute() % MINUTE_STEP != 0
                 || start.getSecond() != 0 || end.getSecond() != 0) {
-            return "Times must be multiples of 5 minutes";
+            return ErrorCode.SCHEDULE_TIME_STEP_INVALID;
         }
         if (frequency == WeekFrequency.SELECTED_WEEKS) {
             if (weeks.isEmpty()) {
-                return "Choose at least one week";
+                return ErrorCode.SCHEDULE_WEEKS_REQUIRED;
             }
             if (weeks.getFirst() < 1 || weeks.getLast() > termWeeks) {
-                return "Weeks must be within the academic term";
+                return ErrorCode.SCHEDULE_WEEKS_OUTSIDE_TERM;
             }
         } else if (!weeks.isEmpty()) {
-            return "Weeks can be chosen only for selected weeks";
+            return ErrorCode.SCHEDULE_WEEKS_NOT_ALLOWED;
         }
         return null;
     }

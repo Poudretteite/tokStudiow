@@ -10,6 +10,7 @@ import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
 import pl.tokstudiow.api.common.ConflictException;
 import pl.tokstudiow.api.common.CurrentUser;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.grades.AssessmentItemRepository;
 import pl.tokstudiow.api.grades.FinalGradeRepository;
@@ -98,16 +99,16 @@ public class ClassGroupService {
         // blokada współdzielona: forma zajęć nie zostanie usunięta ani zmieniona w trakcie
         CourseComponent component = components.findByIdForShare(request.courseComponentId())
                 .filter(c -> c.getCourse().getFieldOfStudy().getFaculty().getId().equals(facultyId))
-                .orElseThrow(() -> new NotFoundException("Course component not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.COURSE_COMPONENT_NOT_FOUND));
         // blokada współdzielona: semestr nie zmieni dat ani nie zostanie usunięty w trakcie
         AcademicTerm term = terms.findByIdForShare(request.academicTermId())
-                .orElseThrow(() -> new NotFoundException("Academic term not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.TERM_NOT_FOUND));
         LecturerProfile lecturer = lecturers.findById(request.lecturerId())
-                .orElseThrow(() -> new NotFoundException("Lecturer not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.LECTURER_NOT_FOUND));
 
         if (groups.existsByCourseComponentIdAndAcademicTermIdAndGroupNumber(
                 component.getId(), term.getId(), request.groupNumber())) {
-            throw new ConflictException("Group with this number already exists");
+            throw new ConflictException(ErrorCode.GROUP_NUMBER_TAKEN);
         }
 
         ClassGroup group = groups.save(new ClassGroup(
@@ -132,16 +133,16 @@ public class ClassGroupService {
     public ClassGroupResponse update(UUID groupId, UpdateClassGroupRequest request) {
         ClassGroup group = lockedGroup(groupId, deanOffice.facultyId());
         LecturerProfile lecturer = lecturers.findById(request.lecturerId())
-                .orElseThrow(() -> new NotFoundException("Lecturer not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.LECTURER_NOT_FOUND));
 
         if (request.groupNumber() != group.getGroupNumber()
                 && groups.existsByCourseComponentIdAndAcademicTermIdAndGroupNumber(
                 group.getCourseComponent().getId(), group.getAcademicTerm().getId(), request.groupNumber())) {
-            throw new ConflictException("Group with this number already exists");
+            throw new ConflictException(ErrorCode.GROUP_NUMBER_TAKEN);
         }
         if (request.capacity() != null) {
             if (enrollments.countByClassGroupId(groupId) > request.capacity()) {
-                throw new ConflictException("Capacity is lower than the number of enrolled students");
+                throw new ConflictException(ErrorCode.GROUP_CAPACITY_TOO_LOW);
             }
             schedule.requireRoomsFit(group, request.capacity());
         }
@@ -168,7 +169,7 @@ public class ClassGroupService {
     public void delete(UUID groupId) {
         ClassGroup group = lockedGroup(groupId, deanOffice.facultyId());
         if (enrollments.countByClassGroupId(groupId) > 0) {
-            throw new ConflictException("Group has enrolled students");
+            throw new ConflictException(ErrorCode.GROUP_HAS_STUDENTS);
         }
         Map<String, Object> snapshot = groupSnapshot(group);
         // zajęcia przed terminami planu: zajęcia mogą wskazywać termin (class_sessions.schedule_entry_id)
@@ -191,9 +192,9 @@ public class ClassGroupService {
         ClassGroup group = lockedGroup(groupId, deanOffice.facultyId());
         GroupEnrollment enrollment = enrollments.findById(enrollmentId)
                 .filter(e -> e.getClassGroup().getId().equals(group.getId()))
-                .orElseThrow(() -> new NotFoundException("Enrollment not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.ENROLLMENT_NOT_FOUND));
         if (partialGrades.existsByGroupEnrollmentId(enrollmentId) || finalGrades.existsByGroupEnrollmentId(enrollmentId)) {
-            throw new ConflictException("Student already has grades in this group");
+            throw new ConflictException(ErrorCode.STUDENT_HAS_GRADES);
         }
 
         Map<String, Object> snapshot = new LinkedHashMap<>();
@@ -221,11 +222,11 @@ public class ClassGroupService {
         ClassGroup group = lockedGroup(groupId, facultyId);
 
         if (new HashSet<>(request.studyIds()).size() != request.studyIds().size()) {
-            throw new BusinessRuleException("Each student may appear only once in the request");
+            throw new BusinessRuleException(ErrorCode.DUPLICATE_STUDENT_IN_REQUEST);
         }
         if (group.getCapacity() != null
                 && enrollments.countByClassGroupId(group.getId()) + request.studyIds().size() > group.getCapacity()) {
-            throw new ConflictException("Group is full");
+            throw new ConflictException(ErrorCode.GROUP_FULL);
         }
         return request.studyIds().stream()
                 .map(studyId -> enrollOne(group, studyInFaculty(studyId, facultyId)))
@@ -240,36 +241,36 @@ public class ClassGroupService {
     private ClassGroup lockedGroup(UUID groupId, UUID facultyId) {
         ClassGroup group = groups.findById(groupId)
                 .filter(g -> g.facultyId().equals(facultyId))
-                .orElseThrow(() -> new NotFoundException("Group not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GROUP_NOT_FOUND));
         schedule.lockTerm(group.getAcademicTerm().getId());
-        return groups.findByIdForUpdate(groupId).orElseThrow(() -> new NotFoundException("Group not found"));
+        return groups.findByIdForUpdate(groupId).orElseThrow(() -> new NotFoundException(ErrorCode.GROUP_NOT_FOUND));
     }
 
     private Study studyInFaculty(UUID studyId, UUID facultyId) {
         return studies.findById(studyId)
                 .filter(s -> s.getFieldOfStudy().getFaculty().getId().equals(facultyId))
-                .orElseThrow(() -> new NotFoundException("Study not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.STUDY_NOT_FOUND));
     }
 
     private RosterEntryResponse enrollOne(ClassGroup group, Study study) {
         if (study.getStatus() != StudyStatus.ACTIVE) {
-            throw new BusinessRuleException("Only active students can be enrolled");
+            throw new BusinessRuleException(ErrorCode.STUDENT_INACTIVE);
         }
         if (!study.getFieldOfStudy().getId().equals(group.fieldOfStudyId())) {
-            throw new BusinessRuleException("Course does not belong to the student's field of study");
+            throw new BusinessRuleException(ErrorCode.COURSE_NOT_IN_STUDENT_FIELD);
         }
         if (enrollments.existsByClassGroupIdAndStudyId(group.getId(), study.getId())) {
-            throw new ConflictException("Student is already enrolled in this group");
+            throw new ConflictException(ErrorCode.STUDENT_ALREADY_IN_GROUP);
         }
         if (enrollments.existsInComponentAndTerm(
                 study.getId(), group.getCourseComponent().getId(), group.getAcademicTerm().getId())) {
-            throw new ConflictException("Student is already enrolled in another group of this course component");
+            throw new ConflictException(ErrorCode.STUDENT_IN_PARALLEL_GROUP);
         }
         if (group.getCapacity() != null && enrollments.countByClassGroupId(group.getId()) >= group.getCapacity()) {
-            throw new ConflictException("Group is full");
+            throw new ConflictException(ErrorCode.GROUP_FULL);
         }
         if (schedule.clashesWithStudyPlan(group, study.getId())) {
-            throw new ConflictException("Student has another class at this time");
+            throw new ConflictException(ErrorCode.STUDENT_SCHEDULE_CONFLICT);
         }
 
         GroupEnrollment enrollment = enrollments.save(new GroupEnrollment(group, study));
@@ -304,14 +305,14 @@ public class ClassGroupService {
         return groups.findDetailed(groupId)
                 .filter(g -> g.facultyId().equals(deanOffice.facultyId()))
                 .map(ClassGroupResponse::from)
-                .orElseThrow(() -> new NotFoundException("Group not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GROUP_NOT_FOUND));
     }
 
     @Transactional(readOnly = true)
     public List<RosterEntryResponse> roster(UUID groupId) {
         groups.findDetailed(groupId)
                 .filter(this::canViewRoster)
-                .orElseThrow(() -> new NotFoundException("Group not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GROUP_NOT_FOUND));
         return enrollments.findRoster(groupId).stream().map(RosterEntryResponse::from).toList();
     }
 

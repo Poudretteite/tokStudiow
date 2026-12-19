@@ -12,6 +12,7 @@ import pl.tokstudiow.api.auth.PasswordService;
 import pl.tokstudiow.api.auth.RefreshTokenRepository;
 import pl.tokstudiow.api.common.BusinessRuleException;
 import pl.tokstudiow.api.common.ConflictException;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.people.DeanOfficeProfile;
 import pl.tokstudiow.api.people.DeanOfficeProfileRepository;
@@ -80,19 +81,19 @@ public class UserManagementService {
         switch (request.role()) {
             case STUDENT -> {
                 if (request.albumNumber() == null || request.albumNumber().isBlank()) {
-                    throw new BusinessRuleException("Album number is required for students");
+                    throw new BusinessRuleException(ErrorCode.ALBUM_NUMBER_REQUIRED);
                 }
                 albumNumber = request.albumNumber().trim();
                 if (studentProfiles.existsByAlbumNumber(albumNumber)) {
-                    throw new ConflictException("Album number already in use");
+                    throw new ConflictException(ErrorCode.ALBUM_NUMBER_TAKEN);
                 }
             }
             case LECTURER, DEAN_OFFICE -> {
                 if (request.facultyId() == null) {
-                    throw new BusinessRuleException("Faculty is required for this role");
+                    throw new BusinessRuleException(ErrorCode.FACULTY_REQUIRED);
                 }
                 faculty = faculties.findById(request.facultyId())
-                        .orElseThrow(() -> new NotFoundException("Faculty not found"));
+                        .orElseThrow(() -> new NotFoundException(ErrorCode.FACULTY_NOT_FOUND));
             }
             case ADMIN -> {
                 // administrator nie ma profilu
@@ -103,12 +104,12 @@ public class UserManagementService {
         if (request.role() == Role.STUDENT) {
             email = emailGenerator.generate(request.firstName(), request.lastName(), albumNumber);
         } else if (request.email() == null || request.email().isBlank()) {
-            throw new BusinessRuleException("Email is required for this role");
+            throw new BusinessRuleException(ErrorCode.EMAIL_REQUIRED);
         } else {
             email = request.email().trim();
         }
         if (users.existsByEmailIgnoreCase(email)) {
-            throw new ConflictException("Email already in use");
+            throw new ConflictException(ErrorCode.EMAIL_TAKEN);
         }
 
         // 2. Zapisz konto i profil w jednej transakcji
@@ -151,20 +152,20 @@ public class UserManagementService {
     @Transactional
     public PasswordResetResponse resetPassword(UUID userId, UUID actingAdminId) {
         if (userId.equals(actingAdminId)) {
-            throw new BusinessRuleException("You cannot reset your own password");
+            throw new BusinessRuleException(ErrorCode.CANNOT_RESET_OWN_PASSWORD);
         }
         User user = users.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
         return passwords.reset(user);
     }
 
     @Transactional
     public void deactivate(UUID userId, UUID actingAdminId) {
         if (userId.equals(actingAdminId)) {
-            throw new BusinessRuleException("You cannot deactivate your own account");
+            throw new BusinessRuleException(ErrorCode.CANNOT_DEACTIVATE_OWN_ACCOUNT);
         }
         User user = users.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         Map<String, Object> before = snapshot(user, null, null);
         user.deactivate();
@@ -181,10 +182,10 @@ public class UserManagementService {
     @Transactional
     public void activate(UUID userId, UUID actingAdminId) {
         if (userId.equals(actingAdminId)) {
-            throw new BusinessRuleException("You cannot activate your own account");
+            throw new BusinessRuleException(ErrorCode.CANNOT_ACTIVATE_OWN_ACCOUNT);
         }
         User user = users.findById(userId)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
         if (user.isActive()) {
             return;
         }

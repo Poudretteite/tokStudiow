@@ -103,7 +103,7 @@ class ScheduleTest extends IntegrationTest {
 
         add(lab2, 2, "11:00", "12:30", "WEEKLY", a101)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Schedule conflict"))
+                .andExpect(jsonPath("$.code").value("SCHEDULE_CONFLICT"))
                 .andExpect(jsonPath("$.conflicts[*].type", contains("ROOM")))
                 .andExpect(jsonPath("$.conflicts[0].entry.courseCode").value("INF-2"));
         add(lab2, 2, "10:00", "11:30", "EVEN_WEEKS", a101).andExpect(status().isCreated());
@@ -159,14 +159,14 @@ class ScheduleTest extends IntegrationTest {
     @Test
     void invalidTimesAndTooSmallRoomAreRejected() throws Exception {
         add(lab1, 1, "09:30", "08:00", "WEEKLY", a101).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Classes must end after they start"));
+                .andExpect(jsonPath("$.code").value("SCHEDULE_END_BEFORE_START"));
         add(lab1, 1, "06:00", "07:30", "WEEKLY", a101).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Classes must fit between 7:00 and 21:00"));
+                .andExpect(jsonPath("$.code").value("SCHEDULE_OUTSIDE_OPENING_HOURS"));
         add(lab1, 8, "08:00", "09:30", "WEEKLY", a101).andExpect(status().isBadRequest());
 
         Room small = fixtures.room("B", "7", 12);    // grupa ma 30 miejsc
         add(lab1, 1, "08:00", "09:30", "WEEKLY", small).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Room is too small for this group"));
+                .andExpect(jsonPath("$.code").value("ROOM_TOO_SMALL"));
     }
 
     @Test
@@ -242,10 +242,10 @@ class ScheduleTest extends IntegrationTest {
     void selectedWeeksMustBeChosenWithinTheTerm() throws Exception {
         add(lab1, 2, "08:00", "09:30", "SELECTED_WEEKS", a101)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Choose at least one week"));
+                .andExpect(jsonPath("$.code").value("SCHEDULE_WEEKS_REQUIRED"));
         add(lab1, 2, "08:00", "09:30", "SELECTED_WEEKS", a101, 40)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Weeks must be within the academic term"));
+                .andExpect(jsonPath("$.code").value("SCHEDULE_WEEKS_OUTSIDE_TERM"));
     }
 
     // zapisy do grup a plan
@@ -257,7 +257,7 @@ class ScheduleTest extends IntegrationTest {
 
         enroll(lab2, janStudy)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Student has another class at this time"));
+                .andExpect(jsonPath("$.code").value("STUDENT_SCHEDULE_CONFLICT"));
         // zapis wielu naraz też jest odrzucany w całości
         mvc.perform(post("/api/dean-office/groups/{id}/enrollments/batch", lab2.getId())
                         .header(AUTHORIZATION, bearer(deanToken))

@@ -8,6 +8,7 @@ import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
 import pl.tokstudiow.api.common.ConflictException;
 import pl.tokstudiow.api.common.CurrentUser;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.grades.GradeProposalCalculator.ItemResult;
 import pl.tokstudiow.api.grades.GradeProposalCalculator.Proposal;
@@ -81,11 +82,11 @@ public class FinalGradeService {
         ClassGroup group = myGroup(groupId);
         GroupEnrollment enrollment = enrollments.findById(request.enrollmentId())
                 .filter(e -> e.getClassGroup().getId().equals(groupId))
-                .orElseThrow(() -> new NotFoundException("Enrollment not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.ENROLLMENT_NOT_FOUND));
         GradeValue value = gradeValues.findById(request.gradeValueId())
-                .orElseThrow(() -> new NotFoundException("Grade value not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GRADE_VALUE_NOT_FOUND));
         if (!value.getGradingScale().getId().equals(group.getCourseComponent().getGradingScale().getId())) {
-            throw new BusinessRuleException("Grade value does not belong to the grading scale of this course component");
+            throw new BusinessRuleException(ErrorCode.GRADE_VALUE_NOT_IN_COMPONENT_SCALE);
         }
 
         Optional<FinalGrade> existing = finalGrades.findByGroupEnrollmentIdAndAttempt(enrollment.getId(), request.attempt());
@@ -110,7 +111,7 @@ public class FinalGradeService {
         myGroup(groupId);
         FinalGrade grade = finalGrades.findById(finalGradeId)
                 .filter(g -> g.getGroupEnrollment().getClassGroup().getId().equals(groupId))
-                .orElseThrow(() -> new NotFoundException("Final grade not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.FINAL_GRADE_NOT_FOUND));
 
         Map<String, Object> before = snapshot(grade);
         grade.approve(users.getReferenceById(CurrentUser.id()));
@@ -170,12 +171,12 @@ public class FinalGradeService {
         // Blokada grupy: dwa równoczesne zatwierdzenia nie utworzą dwóch ocen za ten sam termin
         ClassGroup group = groups.findByIdForUpdate(groupId)
                 .filter(g -> g.getLecturer().getUserId().equals(CurrentUser.id()))
-                .orElseThrow(() -> new NotFoundException("Group not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GROUP_NOT_FOUND));
 
         Set<UUID> seen = new HashSet<>();
         for (BatchGradeEntry entry : request.entries()) {
             if (!seen.add(entry.enrollmentId())) {
-                throw new BusinessRuleException("Each student may appear only once in the request");
+                throw new BusinessRuleException(ErrorCode.DUPLICATE_STUDENT_IN_REQUEST);
             }
         }
 
@@ -190,16 +191,16 @@ public class FinalGradeService {
         for (BatchGradeEntry entry : request.entries()) {
             GroupEnrollment enrollment = roster.get(entry.enrollmentId());
             if (enrollment == null) {
-                throw new NotFoundException("Enrollment not found");
+                throw new NotFoundException(ErrorCode.ENROLLMENT_NOT_FOUND);
             }
             GradeValue value = scaleValues.get(entry.gradeValueId());
             if (value == null) {
-                throw new BusinessRuleException("Grade value does not belong to the grading scale of this course component");
+                throw new BusinessRuleException(ErrorCode.GRADE_VALUE_NOT_IN_COMPONENT_SCALE);
             }
             List<FinalGrade> attempts = gradesByEnrollment.getOrDefault(enrollment.getId(), List.of());
             FinalAttempt attempt = openAttempt(attempts);
             if (attempt == null) {
-                throw new ConflictException("Final grade is already settled");
+                throw new ConflictException(ErrorCode.FINAL_GRADE_ALREADY_SETTLED);
             }
 
             Optional<FinalGrade> draft = attempts.stream().filter(g -> g.getAttempt() == attempt).findFirst();
@@ -310,7 +311,7 @@ public class FinalGradeService {
     public List<FinalGradeResponse> protocol(UUID groupId) {
         groups.findDetailed(groupId)
                 .filter(g -> g.facultyId().equals(deanOffice.facultyId()))
-                .orElseThrow(() -> new NotFoundException("Group not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GROUP_NOT_FOUND));
         return finalGrades.findForGroup(groupId).stream()
                 .sorted(Comparator.comparing((FinalGrade g) -> g.getGroupEnrollment().getStudy().getStudent().getUser().getLastName())
                         .thenComparing(g -> g.getGroupEnrollment().getStudy().getStudent().getUser().getFirstName())
@@ -346,7 +347,7 @@ public class FinalGradeService {
         // I termin: do końca sesji + 2 dni; poprawka i komisja: do końca sesji poprawkowej + 2 dni
         boolean retake = grade.getAttempt() != FinalAttempt.FIRST;
         if (!group.getAcademicTerm().allowsLecturerCorrection(LocalDate.now(clock), retake)) {
-            throw new ConflictException("Correction period has ended");
+            throw new ConflictException(ErrorCode.CORRECTION_PERIOD_ENDED);
         }
         return applyCorrection(grade, request.gradeValueId(), null);
     }
@@ -361,17 +362,17 @@ public class FinalGradeService {
                 .anyMatch(g -> g.getGroupEnrollment().getId().equals(grade.getGroupEnrollment().getId())
                         && g.getAttempt().compareTo(grade.getAttempt()) > 0);
         if (laterAttemptExists) {
-            throw new ConflictException("Only the latest attempt can be corrected");
+            throw new ConflictException(ErrorCode.FINAL_GRADE_NOT_LATEST_ATTEMPT);
         }
 
         GradeValue value = gradeValues.findById(gradeValueId)
-                .orElseThrow(() -> new NotFoundException("Grade value not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GRADE_VALUE_NOT_FOUND));
         GradingScale scale = grade.getGroupEnrollment().getClassGroup().getCourseComponent().getGradingScale();
         if (!value.getGradingScale().getId().equals(scale.getId())) {
-            throw new BusinessRuleException("Grade value does not belong to the grading scale of this course component");
+            throw new BusinessRuleException(ErrorCode.GRADE_VALUE_NOT_IN_COMPONENT_SCALE);
         }
         if (!grade.isApproved()) {
-            throw new ConflictException("Only approved final grades can be corrected");
+            throw new ConflictException(ErrorCode.FINAL_GRADE_NOT_APPROVED);
         }
         if (value.getId().equals(grade.getGradeValue().getId())) {
             return FinalGradeResponse.from(grade);
@@ -389,7 +390,7 @@ public class FinalGradeService {
     }
 
     private static NotFoundException finalGradeNotFound() {
-        return new NotFoundException("Final grade not found");
+        return new NotFoundException(ErrorCode.FINAL_GRADE_NOT_FOUND);
     }
 
     // student: indeks
@@ -433,7 +434,7 @@ public class FinalGradeService {
     private ClassGroup myGroup(UUID groupId) {
         return groups.findDetailed(groupId)
                 .filter(g -> g.getLecturer().getUserId().equals(CurrentUser.id()))
-                .orElseThrow(() -> new NotFoundException("Group not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GROUP_NOT_FOUND));
     }
 
     private void requirePreviousAttemptFailed(GroupEnrollment enrollment, FinalAttempt attempt) {
@@ -446,7 +447,7 @@ public class FinalGradeService {
                 .map(g -> !g.getGradeValue().isPassing())
                 .orElse(false);
         if (!previousFailed) {
-            throw new BusinessRuleException("Previous attempt must be approved and failed");
+            throw new BusinessRuleException(ErrorCode.PREVIOUS_ATTEMPT_NOT_FAILED);
         }
     }
 

@@ -1,145 +1,186 @@
 import { ApiError } from '../api/client';
 
-const MESSAGES: Record<string, string> = {
-    'Group not found': 'Nie znaleziono grupy.',
-    'Enrollment not found': 'Ten student nie jest zapisany do grupy.',
-    'Assessment item not found': 'Nie znaleziono elementu zaliczenia.',
-    'Total weight of assessment items cannot exceed 100%': 'Suma wag elementów zaliczenia nie może przekroczyć 100%.',
-    'Grade value does not belong to the grading scale of this course component':
-        'Ta ocena nie należy do skali przypisanej do tej formy zajęć.',
-    'Approved final grade cannot be changed': 'Zatwierdzonej oceny końcowej nie można zmienić.',
-    'Previous attempt must be approved and failed':
-        'Poprawkę można wpisać dopiero po zatwierdzonym i niezaliczonym poprzednim terminie.',
-    'Session date must be within the academic term': 'Data zajęć musi mieścić się w semestrze.',
-    'End time must be after start time': 'Godzina zakończenia musi być późniejsza niż godzina rozpoczęcia.',
-    'Cannot record attendance before the session takes place': 'Obecność można wpisać dopiero po odbyciu się zajęć.',
-    'Partial grade not found': 'Nie znaleziono oceny.',
-    'Partial grades are locked after final grade approval':
-        'Ocen cząstkowych nie można zmieniać po zatwierdzeniu oceny końcowej.',
-    'Graded assessment items need a weight greater than 0': 'Element na ocenę musi mieć wagę większą od 0.',
-    'Grade value does not belong to the grading scale of this assessment item':
-        'Ta ocena nie pasuje do sposobu oceniania tego elementu.',
-    'Each student may appear only once in the request': 'Każdy student może wystąpić w zapisie tylko raz.',
-    'Each assessment item may appear only once in the import':
-        'Każdy element zaliczenia można przypisać tylko do jednej kolumny arkusza.',
-    'Import is too large': 'Import jest za duży – podziel arkusz na części.',
-    'Final grade is already settled': 'Ten student ma już rozliczoną ocenę końcową.',
-    'Data was changed in the meantime': 'Ktoś zmienił te dane w międzyczasie. Odśwież stronę i spróbuj ponownie.',
-    'Session not found': 'Nie znaleziono zajęć.',
-    'Cannot record attendance for a cancelled session': 'Nie można wpisać obecności na odwołanych zajęciach.',
-    'Session already has attendance records':
-        'Do tych zajęć jest już lista obecności – nie można ich odwołać ani usunąć.',
-    'Only active students can be enrolled': 'Zapisać można tylko aktywnych studentów.',
-    "Course does not belong to the student's field of study": 'Przedmiot nie należy do kierunku studenta.',
-    'Student is already enrolled in this group': 'Ten student jest już zapisany do tej grupy.',
-    'Student is already enrolled in another group of this course component':
-        'Ktoś z wybranych jest już zapisany do innej grupy tych zajęć. Nikogo nie zapisano.',
-    'Group is full': 'Brak wolnych miejsc w grupie. Nikogo nie zapisano.',
-    'Student has another class at this time':
-        'Ktoś z wybranych ma w terminach tej grupy inne zajęcia (sprawdź plan zajęć). Nikogo nie zapisano.',
-    'Group with this number already exists': 'Grupa o tym numerze już istnieje w tym semestrze.',
-    'Study not found': 'Nie znaleziono studenta.',
-    'Semester exceeds the length of the field of study': 'Semestr przekracza liczbę semestrów kierunku.',
-    'Final grade not found': 'Nie znaleziono oceny końcowej.',
-    'Only approved final grades can be corrected': 'Korygować można tylko zatwierdzone oceny końcowe.',
-    'Only the latest attempt can be corrected': 'Korygować można tylko ostatni termin studenta.',
-    'Email already in use': 'Ten adres e-mail (login) jest już zajęty przez inne konto.',
-    'Email is required for this role': 'Podaj adres e-mail – tylko studenci dostają go automatycznie.',
-    'Album number already in use': 'Ten numer albumu jest już zajęty.',
-    'Album number is required for students': 'Podaj numer albumu studenta.',
-    'Faculty is required for this role': 'Wybierz wydział dla tej roli.',
-    'Faculty not found': 'Nie znaleziono wydziału.',
-    'User not found': 'Nie znaleziono użytkownika.',
-    'You cannot deactivate your own account': 'Nie możesz zablokować własnego konta.',
-    'You cannot activate your own account': 'Nie możesz odblokować własnego konta.',
-    'Student not found': 'Nie znaleziono konta studenta.',
-    'Field of study not found': 'Nie znaleziono kierunku.',
-    'Course not found': 'Nie znaleziono przedmiotu.',
-    'This field of study already exists in the faculty': 'Ten kierunek (o tym stopniu i formie) już jest na wydziale.',
-    'Field of study has courses in later semesters': 'Kierunek ma przedmioty na późniejszych semestrach – najpierw je przenieś.',
-    'Field of study has students in later semesters': 'Na kierunku są studenci na późniejszych semestrach.',
-    'Field of study has courses': 'Kierunek ma przedmioty, więc nie można go usunąć.',
-    'Field of study has students': 'Na kierunku są studenci, więc nie można go usunąć.',
-    'Field of study has announcements': 'Do kierunku skierowano ogłoszenia, więc nie można go usunąć.',
-    'Course with this code already exists': 'Przedmiot o tym kodzie już istnieje.',
-    'Semester number exceeds the length of the field of study': 'Kierunek nie ma tylu semestrów.',
-    'Each component type may appear only once in a course': 'Każda forma zajęć może wystąpić w przedmiocie tylko raz.',
-    'Course component has groups': 'Do tej formy zajęć są już grupy, więc nie można jej usunąć.',
-    'Grading scale cannot change once the component has groups':
-        'Do tej formy zajęć są już grupy, więc skala ocen musi zostać bez zmian.',
-    'Course has groups': 'Do zajęć z tego przedmiotu są już grupy, więc nie można go usunąć.',
-    'Course cannot move to another field of study': 'Przedmiotu nie można przenieść na inny kierunek.',
-    'Faculty with this name or short name already exists': 'Wydział o tej nazwie lub skrócie już istnieje.',
-    'Student is already enrolled in this field of study': 'Ten student studiuje już na tym kierunku.',
-    'Correction period has ended':
-        'Termin poprawiania ocen minął (koniec sesji + 2 dni). Ocenę może teraz poprawić tylko dziekanat.',
-    'Exam session must end within the academic term': 'Koniec sesji musi mieścić się w semestrze.',
-    'Choose exactly one change: promotion or status': 'Wybierz jedną zmianę: przeniesienie na semestr albo status.',
-    'Some rows cannot be imported': 'Nie zaimportowano nikogo – popraw wiersze zaznaczone na czerwono.',
-    'Duplicate email in import': 'Inny wiersz w pliku daje ten sam login (e-mail).',
-    'Duplicate album number in import': 'Ten sam numer albumu jest w pliku więcej niż raz.',
-    'Current password is incorrect': 'Obecne hasło jest nieprawidłowe.',
-    'Too many attempts': 'Zbyt wiele nieudanych prób. Ze względów bezpieczeństwa spróbuj ponownie za kilka minut.',
-    'New password must differ from the current one': 'Nowe hasło musi różnić się od obecnego.',
-    'Password must have at least 12 characters': 'Hasło musi mieć co najmniej 12 znaków.',
-    'Password is too long': 'Hasło jest za długie (maks. 72 bajty, ok. 70 znaków).',
-    'Password must not contain your name or login': 'Hasło nie może zawierać imienia, nazwiska ani loginu.',
-    'Password is too easy to guess': 'To hasło łatwo odgadnąć – użyj kilku niepowiązanych słów.',
-    'You cannot reset your own password': 'Własne hasło zmień w „Zmień hasło”, podając obecne.',
-    'Account is deactivated': 'Konto jest zablokowane – nie można nadać mu hasła.',
-    'Schedule conflict': 'Nie dodano terminu – koliduje z innymi zajęciami.',
-    'Room is too small for this group': 'Sala jest za mała dla tej grupy.',
-    'Classes must end after they start': 'Koniec zajęć musi być po ich początku.',
-    'Classes must fit between 7:00 and 21:00': 'Zajęcia muszą mieścić się między 7:00 a 21:00.',
-    'Times must be multiples of 5 minutes': 'Godziny podawaj co 5 minut.',
-    'Day of week must be between 1 and 7': 'Wybierz dzień tygodnia.',
-    'Choose at least one week': 'Zaznacz co najmniej jeden tydzień.',
-    'Weeks must be within the academic term': 'Wybrane tygodnie wykraczają poza semestr.',
-    'Weeks can be chosen only for selected weeks': 'Tygodnie wybiera się tylko przy opcji „wybrane tygodnie”.',
-    'Schedule entry not found': 'Nie znaleziono terminu – mógł zostać już usunięty.',
-    'Room not found': 'Nie znaleziono sali.',
-    'Announcement not found': 'Nie znaleziono ogłoszenia – mogło zostać usunięte.',
-    'Choose who the announcement is for': 'Wybierz, do kogo jest ogłoszenie.',
-    'Announcement for everyone has no target': 'Ogłoszenie dla całej uczelni nie ma wybranej grupy ani kierunku.',
-    'Assessment item already has grades': 'Ten element ma już oceny – można go tylko poprawić, nie usunąć.',
-    'Assessment items are locked after final grade approval':
-        'Po zatwierdzeniu ocen końcowych elementów zaliczenia nie można zmieniać.',
-    'Capacity is lower than the number of enrolled students': 'Limit miejsc jest mniejszy niż liczba zapisanych studentów.',
-    'Group has enrolled students': 'W grupie są zapisani studenci – najpierw ich wypisz.',
-    'Student already has grades in this group': 'Ten student ma już oceny w tej grupie, więc nie można go wypisać.',
-    'Lecturer not found': 'Nie znaleziono prowadzącego.',
-    'End date must be after start date': 'Koniec semestru musi przypadać po jego początku.',
-    'Retake session cannot end before the exam session': 'Sesja poprawkowa nie może skończyć się przed sesją.',
-    'Academic term with this name already exists': 'Semestr o tej nazwie już istnieje.',
-    'Academic term overlaps an existing term': 'Daty nachodzą na inny semestr.',
-    'Academic term not found': 'Nie znaleziono semestru.',
-    'Term dates cannot change once the term has groups':
-        'W semestrze są już grupy, więc jego początku i końca nie można zmienić – od nich liczą się tygodnie A/B planu. Nazwę i terminy sesji możesz poprawić.',
-    'Current academic term cannot be deleted': 'Nie można usunąć bieżącego semestru – najpierw ustaw inny jako bieżący.',
-    'Academic term has groups': 'W semestrze są grupy zajęciowe, więc nie można go usunąć.',
-    'Room already exists in this building': 'W tym budynku jest już sala o tym numerze.',
-    'Room is too small for groups scheduled in it':
-        'Nowa liczba miejsc jest mniejsza niż limit albo liczba zapisanych w grupie, która ma w tej sali zajęcia.',
-    'Room is used in the schedule': 'Sala jest w planie zajęć lub w dzienniku obecności, więc nie można jej usunąć.',
-    'Data conflict': 'Ktoś zmienił te dane w międzyczasie. Odśwież stronę i spróbuj ponownie.',
-};
+/**
+ * Polskie komunikaty dla stałych kodów błędów API (enum ErrorCode na serwerze).
+ * Test errors.test.ts pilnuje, żeby każdy kod serwera miał tu tłumaczenie.
+ */
+export const ERROR_MESSAGES = {
+    // ogólne
+    VALIDATION_FAILED: 'Sprawdź poprawność wprowadzonych danych.',
+    MALFORMED_REQUEST: 'Sprawdź poprawność wprowadzonych danych.',
+    UNAUTHENTICATED: 'Sesja wygasła. Zaloguj się ponownie.',
+    ACCESS_DENIED: 'Nie masz dostępu do tych danych.',
+    RESOURCE_NOT_FOUND: 'Nie znaleziono tych danych.',
+    METHOD_NOT_ALLOWED: 'Aplikacja wysłała nieprawidłowe żądanie. Odśwież stronę i spróbuj ponownie.',
+    NOT_ACCEPTABLE: 'Aplikacja wysłała nieprawidłowe żądanie. Odśwież stronę i spróbuj ponownie.',
+    UNSUPPORTED_MEDIA_TYPE: 'Aplikacja wysłała nieprawidłowe żądanie. Odśwież stronę i spróbuj ponownie.',
+    INTERNAL_ERROR: 'Wystąpił błąd serwera. Spróbuj ponownie za chwilę.',
+    DATA_CONFLICT: 'Ktoś zmienił te dane w międzyczasie. Odśwież stronę i spróbuj ponownie.',
+    CONCURRENT_MODIFICATION: 'Ktoś zmienił te dane w międzyczasie. Odśwież stronę i spróbuj ponownie.',
+    DUPLICATE_STUDENT_IN_REQUEST: 'Każdy student może wystąpić w zapisie tylko raz.',
 
-/** Komunikat z serwera (np. błąd jednego wiersza importu) po polsku; nieznany – bez zmian. */
-export function messageText(message: string): string {
-    return MESSAGES[message] ?? message;
+    // logowanie i hasła
+    INVALID_CREDENTIALS: 'Nieprawidłowy adres e-mail lub hasło.',
+    INVALID_REFRESH_TOKEN: 'Sesja wygasła. Zaloguj się ponownie.',
+    TOO_MANY_ATTEMPTS: 'Zbyt wiele nieudanych prób. Ze względów bezpieczeństwa spróbuj ponownie za kilka minut.',
+    PASSWORD_CHANGE_REQUIRED: 'Najpierw zmień hasło startowe.',
+    CURRENT_PASSWORD_INCORRECT: 'Obecne hasło jest nieprawidłowe.',
+    PASSWORD_UNCHANGED: 'Nowe hasło musi różnić się od obecnego.',
+    PASSWORD_TOO_SHORT: 'Hasło musi mieć co najmniej 12 znaków.',
+    PASSWORD_TOO_LONG: 'Hasło jest za długie (maks. 72 bajty, ok. 70 znaków).',
+    PASSWORD_CONTAINS_PERSONAL_DATA: 'Hasło nie może zawierać imienia, nazwiska ani loginu.',
+    PASSWORD_TOO_EASY: 'To hasło łatwo odgadnąć – użyj kilku niepowiązanych słów.',
+
+    // konta
+    USER_NOT_FOUND: 'Nie znaleziono użytkownika.',
+    EMAIL_TAKEN: 'Ten adres e-mail (login) jest już zajęty przez inne konto.',
+    EMAIL_REQUIRED: 'Podaj adres e-mail – tylko studenci dostają go automatycznie.',
+    ALBUM_NUMBER_TAKEN: 'Ten numer albumu jest już zajęty.',
+    ALBUM_NUMBER_REQUIRED: 'Podaj numer albumu studenta.',
+    FACULTY_REQUIRED: 'Wybierz wydział dla tej roli.',
+    ACCOUNT_DEACTIVATED: 'Konto jest zablokowane – nie można nadać mu hasła.',
+    CANNOT_RESET_OWN_PASSWORD: 'Własne hasło zmień w „Zmień hasło”, podając obecne.',
+    CANNOT_DEACTIVATE_OWN_ACCOUNT: 'Nie możesz zablokować własnego konta.',
+    CANNOT_ACTIVATE_OWN_ACCOUNT: 'Nie możesz odblokować własnego konta.',
+
+    // wydziały, kierunki i przedmioty
+    FACULTY_NOT_FOUND: 'Nie znaleziono wydziału.',
+    FACULTY_ALREADY_EXISTS: 'Wydział o tej nazwie lub skrócie już istnieje.',
+    FIELD_OF_STUDY_NOT_FOUND: 'Nie znaleziono kierunku.',
+    FIELD_OF_STUDY_ALREADY_EXISTS: 'Ten kierunek (o tym stopniu i formie) już jest na wydziale.',
+    FIELD_OF_STUDY_HAS_LATER_COURSES: 'Kierunek ma przedmioty na późniejszych semestrach – najpierw je przenieś.',
+    FIELD_OF_STUDY_HAS_LATER_STUDENTS: 'Na kierunku są studenci na późniejszych semestrach.',
+    FIELD_OF_STUDY_HAS_COURSES: 'Kierunek ma przedmioty, więc nie można go usunąć.',
+    FIELD_OF_STUDY_HAS_STUDENTS: 'Na kierunku są studenci, więc nie można go usunąć.',
+    FIELD_OF_STUDY_HAS_ANNOUNCEMENTS: 'Do kierunku skierowano ogłoszenia, więc nie można go usunąć.',
+    COURSE_NOT_FOUND: 'Nie znaleziono przedmiotu.',
+    COURSE_CODE_TAKEN: 'Przedmiot o tym kodzie już istnieje.',
+    COURSE_FIELD_OF_STUDY_FIXED: 'Przedmiotu nie można przenieść na inny kierunek.',
+    COURSE_SEMESTER_TOO_HIGH: 'Kierunek nie ma tylu semestrów.',
+    COURSE_HAS_GROUPS: 'Do zajęć z tego przedmiotu są już grupy, więc nie można go usunąć.',
+    COURSE_COMPONENT_NOT_FOUND: 'Nie znaleziono formy zajęć.',
+    COURSE_COMPONENT_DUPLICATED: 'Każda forma zajęć może wystąpić w przedmiocie tylko raz.',
+    COURSE_COMPONENT_HAS_GROUPS: 'Do tej formy zajęć są już grupy, więc nie można jej usunąć.',
+    GRADING_SCALE_NOT_FOUND: 'Nie znaleziono skali ocen.',
+    GRADING_SCALE_LOCKED: 'Do tej formy zajęć są już grupy, więc skala ocen musi zostać bez zmian.',
+
+    // semestry i sale
+    TERM_NOT_FOUND: 'Nie znaleziono semestru.',
+    NO_CURRENT_TERM: 'Nie ma bieżącego semestru.',
+    TERM_NAME_TAKEN: 'Semestr o tej nazwie już istnieje.',
+    TERM_OVERLAPS: 'Daty nachodzą na inny semestr.',
+    TERM_DATES_LOCKED:
+        'W semestrze są już grupy, więc jego początku i końca nie można zmienić – od nich liczą się tygodnie A/B planu. Nazwę i terminy sesji możesz poprawić.',
+    TERM_IS_CURRENT: 'Nie można usunąć bieżącego semestru – najpierw ustaw inny jako bieżący.',
+    TERM_HAS_GROUPS: 'W semestrze są grupy zajęciowe, więc nie można go usunąć.',
+    TERM_END_BEFORE_START: 'Koniec semestru musi przypadać po jego początku.',
+    EXAM_SESSION_OUTSIDE_TERM: 'Koniec sesji musi mieścić się w semestrze.',
+    RETAKE_SESSION_BEFORE_EXAM_SESSION: 'Sesja poprawkowa nie może skończyć się przed sesją.',
+    ROOM_NOT_FOUND: 'Nie znaleziono sali.',
+    ROOM_ALREADY_EXISTS: 'W tym budynku jest już sala o tym numerze.',
+    ROOM_IN_USE: 'Sala jest w planie zajęć lub w dzienniku obecności, więc nie można jej usunąć.',
+    ROOM_TOO_SMALL: 'Sala jest za mała dla tej grupy.',
+    ROOM_TOO_SMALL_FOR_SCHEDULED_GROUPS:
+        'Nowa liczba miejsc jest mniejsza niż limit albo liczba zapisanych w grupie, która ma w tej sali zajęcia.',
+
+    // studia i import studentów
+    STUDENT_NOT_FOUND: 'Nie znaleziono konta studenta.',
+    STUDY_NOT_FOUND: 'Nie znaleziono studenta.',
+    STUDY_ALREADY_EXISTS: 'Ten student studiuje już na tym kierunku.',
+    STUDY_SEMESTER_TOO_HIGH: 'Semestr przekracza liczbę semestrów kierunku.',
+    STUDY_CHANGE_AMBIGUOUS: 'Wybierz jedną zmianę: przeniesienie na semestr albo status.',
+    IMPORT_ROWS_INVALID: 'Nie zaimportowano nikogo – popraw wiersze zaznaczone na czerwono.',
+    IMPORT_DUPLICATE_EMAIL: 'Inny wiersz w pliku daje ten sam login (e-mail).',
+    IMPORT_DUPLICATE_ALBUM_NUMBER: 'Ten sam numer albumu jest w pliku więcej niż raz.',
+
+    // grupy i zapisy
+    GROUP_NOT_FOUND: 'Nie znaleziono grupy.',
+    GROUP_NUMBER_TAKEN: 'Grupa o tym numerze już istnieje w tym semestrze.',
+    GROUP_CAPACITY_TOO_LOW: 'Limit miejsc jest mniejszy niż liczba zapisanych studentów.',
+    GROUP_HAS_STUDENTS: 'W grupie są zapisani studenci – najpierw ich wypisz.',
+    GROUP_FULL: 'Brak wolnych miejsc w grupie. Nikogo nie zapisano.',
+    LECTURER_NOT_FOUND: 'Nie znaleziono prowadzącego.',
+    ENROLLMENT_NOT_FOUND: 'Ten student nie jest zapisany do grupy.',
+    STUDENT_INACTIVE: 'Zapisać można tylko aktywnych studentów.',
+    COURSE_NOT_IN_STUDENT_FIELD: 'Przedmiot nie należy do kierunku studenta.',
+    STUDENT_ALREADY_IN_GROUP: 'Ten student jest już zapisany do tej grupy.',
+    STUDENT_IN_PARALLEL_GROUP: 'Ktoś z wybranych jest już zapisany do innej grupy tych zajęć. Nikogo nie zapisano.',
+    STUDENT_SCHEDULE_CONFLICT:
+        'Ktoś z wybranych ma w terminach tej grupy inne zajęcia (sprawdź plan zajęć). Nikogo nie zapisano.',
+    STUDENT_HAS_GRADES: 'Ten student ma już oceny w tej grupie, więc nie można go wypisać.',
+
+    // plan zajęć
+    SCHEDULE_ENTRY_NOT_FOUND: 'Nie znaleziono terminu – mógł zostać już usunięty.',
+    SCHEDULE_CONFLICT: 'Nie dodano terminu – koliduje z innymi zajęciami.',
+    SCHEDULE_DAY_INVALID: 'Wybierz dzień tygodnia.',
+    SCHEDULE_END_BEFORE_START: 'Koniec zajęć musi być po ich początku.',
+    SCHEDULE_OUTSIDE_OPENING_HOURS: 'Zajęcia muszą mieścić się między 7:00 a 21:00.',
+    SCHEDULE_TIME_STEP_INVALID: 'Godziny podawaj co 5 minut.',
+    SCHEDULE_WEEKS_REQUIRED: 'Zaznacz co najmniej jeden tydzień.',
+    SCHEDULE_WEEKS_OUTSIDE_TERM: 'Wybrane tygodnie wykraczają poza semestr.',
+    SCHEDULE_WEEKS_NOT_ALLOWED: 'Tygodnie wybiera się tylko przy opcji „wybrane tygodnie”.',
+
+    // zajęcia i obecności
+    SESSION_NOT_FOUND: 'Nie znaleziono zajęć.',
+    SESSION_END_BEFORE_START: 'Godzina zakończenia musi być późniejsza niż godzina rozpoczęcia.',
+    SESSION_OUTSIDE_TERM: 'Data zajęć musi mieścić się w semestrze.',
+    SESSION_HAS_ATTENDANCE: 'Do tych zajęć jest już lista obecności – nie można ich odwołać ani usunąć.',
+    SESSION_CANCELLED: 'Nie można wpisać obecności na odwołanych zajęciach.',
+    SESSION_NOT_HELD_YET: 'Obecność można wpisać dopiero po odbyciu się zajęć.',
+
+    // oceny
+    ASSESSMENT_ITEM_NOT_FOUND: 'Nie znaleziono elementu zaliczenia.',
+    ASSESSMENT_ITEM_WEIGHT_REQUIRED: 'Element na ocenę musi mieć wagę większą od 0.',
+    ASSESSMENT_WEIGHTS_EXCEED_100: 'Suma wag elementów zaliczenia nie może przekroczyć 100%.',
+    ASSESSMENT_ITEM_HAS_GRADES: 'Ten element ma już oceny – można go tylko poprawić, nie usunąć.',
+    ASSESSMENT_ITEMS_LOCKED: 'Po zatwierdzeniu ocen końcowych elementów zaliczenia nie można zmieniać.',
+    GRADE_IMPORT_DUPLICATE_ITEM: 'Każdy element zaliczenia można przypisać tylko do jednej kolumny arkusza.',
+    GRADE_IMPORT_TOO_LARGE: 'Import jest za duży – podziel arkusz na części.',
+    GRADE_VALUE_NOT_FOUND: 'Nie znaleziono takiej oceny w skali.',
+    GRADE_VALUE_NOT_IN_COMPONENT_SCALE: 'Ta ocena nie należy do skali przypisanej do tej formy zajęć.',
+    GRADE_VALUE_NOT_IN_ITEM_SCALE: 'Ta ocena nie pasuje do sposobu oceniania tego elementu.',
+    PARTIAL_GRADE_NOT_FOUND: 'Nie znaleziono oceny.',
+    PARTIAL_GRADES_LOCKED: 'Ocen cząstkowych nie można zmieniać po zatwierdzeniu oceny końcowej.',
+    FINAL_GRADE_NOT_FOUND: 'Nie znaleziono oceny końcowej.',
+    FINAL_GRADE_APPROVED: 'Zatwierdzonej oceny końcowej nie można zmienić.',
+    FINAL_GRADE_NOT_APPROVED: 'Korygować można tylko zatwierdzone oceny końcowe.',
+    FINAL_GRADE_ALREADY_SETTLED: 'Ten student ma już rozliczoną ocenę końcową.',
+    FINAL_GRADE_NOT_LATEST_ATTEMPT: 'Korygować można tylko ostatni termin studenta.',
+    PREVIOUS_ATTEMPT_NOT_FAILED: 'Poprawkę można wpisać dopiero po zatwierdzonym i niezaliczonym poprzednim terminie.',
+    CORRECTION_PERIOD_ENDED:
+        'Termin poprawiania ocen minął (koniec sesji + 2 dni). Ocenę może teraz poprawić tylko dziekanat.',
+
+    // ogłoszenia
+    ANNOUNCEMENT_NOT_FOUND: 'Nie znaleziono ogłoszenia – mogło zostać usunięte.',
+    ANNOUNCEMENT_TARGET_REQUIRED: 'Wybierz, do kogo jest ogłoszenie.',
+    ANNOUNCEMENT_TARGET_NOT_ALLOWED: 'Ogłoszenie dla całej uczelni nie ma wybranej grupy ani kierunku.',
+} satisfies Record<string, string>;
+
+export type ErrorCode = keyof typeof ERROR_MESSAGES;
+
+function isKnown(code: string | null): code is ErrorCode {
+    return code !== null && Object.hasOwn(ERROR_MESSAGES, code);
 }
 
-/** Komunikat dla użytkownika: znany błąd po polsku, inne – ogólny opis bez szczegółów technicznych. */
+/** Komunikat dla kodu z serwera (np. błąd jednego wiersza importu); nieznany kod – opis ogólny. */
+export function codeMessage(code: string): string {
+    return isKnown(code) ? ERROR_MESSAGES[code] : ERROR_MESSAGES.VALIDATION_FAILED;
+}
+
+/**
+ * Komunikat dla użytkownika: znany kod po polsku, a bez kodu (np. błąd nginx) albo z kodem nowszym
+ * niż ta wersja aplikacji – ogólny opis na podstawie statusu.
+ */
 export function errorMessage(error: unknown): string {
     if (error instanceof ApiError) {
-        if (MESSAGES[error.message]) {
-            return MESSAGES[error.message];
+        if (isKnown(error.code)) {
+            return ERROR_MESSAGES[error.code];
         }
         if (error.status === 403 || error.status === 404) {
-            return 'Nie masz dostępu do tych danych.';
+            return ERROR_MESSAGES.ACCESS_DENIED;
         }
         if (error.status === 400) {
-            return 'Sprawdź poprawność wprowadzonych danych.';
+            return ERROR_MESSAGES.VALIDATION_FAILED;
         }
     }
     return 'Nie udało się zapisać zmian. Spróbuj ponownie.';

@@ -7,6 +7,7 @@ import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
 import pl.tokstudiow.api.common.ConflictException;
 import pl.tokstudiow.api.common.CurrentUser;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.groups.ClassGroup;
 import pl.tokstudiow.api.groups.ClassGroupRepository;
@@ -18,6 +19,7 @@ import pl.tokstudiow.api.university.RoomRepository;
 import pl.tokstudiow.api.user.User;
 import pl.tokstudiow.api.user.UserRepository;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Function;
@@ -33,6 +35,7 @@ public class AttendanceService {
     private final RoomRepository rooms;
     private final UserRepository users;
     private final AuditService audit;
+    private final Clock clock;
 
     public AttendanceService(ClassGroupRepository groups,
                              GroupEnrollmentRepository enrollments,
@@ -40,7 +43,8 @@ public class AttendanceService {
                              AttendanceRepository attendance,
                              RoomRepository rooms,
                              UserRepository users,
-                             AuditService audit) {
+                             AuditService audit,
+                             Clock clock) {
         this.groups = groups;
         this.enrollments = enrollments;
         this.sessions = sessions;
@@ -48,6 +52,7 @@ public class AttendanceService {
         this.rooms = rooms;
         this.users = users;
         this.audit = audit;
+        this.clock = clock;
     }
 
     // zajęcia
@@ -57,14 +62,14 @@ public class AttendanceService {
         ClassGroup group = myGroup(groupId);
 
         if (!request.endTime().isAfter(request.startTime())) {
-            throw new BusinessRuleException("End time must be after start time");
+            throw new BusinessRuleException(ErrorCode.SESSION_END_BEFORE_START);
         }
         AcademicTerm term = group.getAcademicTerm();
         if (request.date().isBefore(term.getStartDate()) || request.date().isAfter(term.getEndDate())) {
-            throw new BusinessRuleException("Session date must be within the academic term");
+            throw new BusinessRuleException(ErrorCode.SESSION_OUTSIDE_TERM);
         }
         Room room = request.roomId() == null ? null : rooms.findById(request.roomId())
-                .orElseThrow(() -> new NotFoundException("Room not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.ROOM_NOT_FOUND));
 
         ClassSession session = sessions.save(new ClassSession(
                 group, room, request.date(), request.startTime(), request.endTime()));
@@ -92,7 +97,7 @@ public class AttendanceService {
             return SessionResponse.from(session);
         }
         if (cancelled && attendance.existsByClassSessionId(sessionId)) {
-            throw new ConflictException("Session already has attendance records");
+            throw new ConflictException(ErrorCode.SESSION_HAS_ATTENDANCE);
         }
 
         Map<String, Object> before = snapshot(session);
@@ -110,7 +115,7 @@ public class AttendanceService {
     public void deleteSession(UUID sessionId) {
         ClassSession session = lockedMySession(sessionId);
         if (attendance.existsByClassSessionId(sessionId)) {
-            throw new ConflictException("Session already has attendance records");
+            throw new ConflictException(ErrorCode.SESSION_HAS_ATTENDANCE);
         }
         Map<String, Object> before = snapshot(session);
         sessions.delete(session);
@@ -123,16 +128,16 @@ public class AttendanceService {
     public List<AttendanceResponse> record(UUID sessionId, RecordAttendanceRequest request) {
         ClassSession session = lockedMySession(sessionId);
         if (session.isCancelled()) {
-            throw new BusinessRuleException("Cannot record attendance for a cancelled session");
+            throw new BusinessRuleException(ErrorCode.SESSION_CANCELLED);
         }
-        if (session.getDate().isAfter(LocalDate.now())) {
-            throw new BusinessRuleException("Cannot record attendance before the session takes place");
+        if (session.getDate().isAfter(LocalDate.now(clock))) {
+            throw new BusinessRuleException(ErrorCode.SESSION_NOT_HELD_YET);
         }
 
         Set<UUID> seen = new HashSet<>();
         for (AttendanceEntryRequest entry : request.entries()) {
             if (!seen.add(entry.enrollmentId())) {
-                throw new BusinessRuleException("Each student may appear only once in the request");
+                throw new BusinessRuleException(ErrorCode.DUPLICATE_STUDENT_IN_REQUEST);
             }
         }
 
@@ -147,7 +152,7 @@ public class AttendanceService {
         for (AttendanceEntryRequest entry : request.entries()) {
             GroupEnrollment enrollment = groupEnrollments.get(entry.enrollmentId());
             if (enrollment == null) {
-                throw new NotFoundException("Enrollment not found");
+                throw new NotFoundException(ErrorCode.ENROLLMENT_NOT_FOUND);
             }
 
             Attendance record = existingByEnrollment.get(enrollment.getId());
@@ -181,7 +186,7 @@ public class AttendanceService {
     public List<MyAttendanceResponse> myAttendance(UUID groupId) {
         UUID studentId = CurrentUser.id();
         if (!enrollments.existsByClassGroupIdAndStudyStudentUserId(groupId, studentId)) {
-            throw new NotFoundException("Group not found");
+            throw new NotFoundException(ErrorCode.GROUP_NOT_FOUND);
         }
         return attendance.findForStudentInGroup(groupId, studentId).stream()
                 .map(MyAttendanceResponse::from)
@@ -193,7 +198,7 @@ public class AttendanceService {
     private ClassGroup myGroup(UUID groupId) {
         return groups.findDetailed(groupId)
                 .filter(g -> g.getLecturer().getUserId().equals(CurrentUser.id()))
-                .orElseThrow(() -> new NotFoundException("Group not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GROUP_NOT_FOUND));
     }
 
     private ClassSession mySession(UUID sessionId) {
@@ -214,7 +219,7 @@ public class AttendanceService {
     }
 
     private static NotFoundException sessionNotFound() {
-        return new NotFoundException("Session not found");
+        return new NotFoundException(ErrorCode.SESSION_NOT_FOUND);
     }
 
     private static Map<String, Object> snapshot(ClassSession session) {

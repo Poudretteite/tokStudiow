@@ -10,6 +10,7 @@ import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
 import pl.tokstudiow.api.common.CurrentUser;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.groups.ClassGroup;
 import pl.tokstudiow.api.groups.ClassGroupRepository;
@@ -83,11 +84,11 @@ public class ScheduleService {
     public ScheduleEntryResponse add(UUID groupId, CreateScheduleEntryRequest request) {
         ClassGroup group = ownGroup(groupId);
         // blokada współdzielona: równoległa zmiana pojemności sali poczeka na ten zapis
-        Room room = rooms.findByIdForShare(request.roomId()).orElseThrow(() -> new NotFoundException("Room not found"));
+        Room room = rooms.findByIdForShare(request.roomId()).orElseThrow(() -> new NotFoundException(ErrorCode.ROOM_NOT_FOUND));
         TimeSlot slot = new TimeSlot(request.dayOfWeek(), request.startTime(), request.endTime(), request.frequency(),
                 request.weeks());
         AcademicTerm term = group.getAcademicTerm();
-        String problem = slot.problem(TimeSlot.weeksInTerm(term.getStartDate(), term.getEndDate()));
+        ErrorCode problem = slot.problem(TimeSlot.weeksInTerm(term.getStartDate(), term.getEndDate()));
         if (problem != null) {
             throw new BusinessRuleException(problem);
         }
@@ -99,7 +100,7 @@ public class ScheduleService {
         Set<UUID> ownStudents = studiesByGroup.getOrDefault(groupId, Set.of());
         int expected = group.getCapacity() != null ? Math.max(group.getCapacity(), ownStudents.size()) : ownStudents.size();
         if (room.getCapacity() != null && room.getCapacity() < expected) {
-            throw new BusinessRuleException("Room is too small for this group");
+            throw new BusinessRuleException(ErrorCode.ROOM_TOO_SMALL);
         }
 
         List<ScheduleConflict> conflicts = conflicts(group, room, slot, entries.findForTerm(termId), studiesByGroup);
@@ -116,7 +117,7 @@ public class ScheduleService {
     public void remove(UUID entryId) {
         ScheduleEntry entry = entries.findDetailed(entryId)
                 .filter(e -> e.getClassGroup().facultyId().equals(deanOffice.facultyId()))
-                .orElseThrow(() -> new NotFoundException("Schedule entry not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.SCHEDULE_ENTRY_NOT_FOUND));
         audit.record(AUDIT_ENTITY, entry.getId(), AuditAction.DELETE, snapshot(entry), null);
         entries.delete(entry);
     }
@@ -169,7 +170,7 @@ public class ScheduleService {
     public void requireRoomFitsScheduledGroups(UUID roomId, int capacity) {
         entries.findTermIdsForRoom(roomId).stream().sorted().forEach(this::lockTerm);
         if (entries.anyGroupLargerThan(roomId, capacity)) {
-            throw new BusinessRuleException("Room is too small for groups scheduled in it");
+            throw new BusinessRuleException(ErrorCode.ROOM_TOO_SMALL_FOR_SCHEDULED_GROUPS);
         }
     }
 
@@ -180,7 +181,7 @@ public class ScheduleService {
                 .map(ScheduleEntry::getRoom)
                 .anyMatch(room -> room.getCapacity() != null && room.getCapacity() < capacity);
         if (tooSmall) {
-            throw new BusinessRuleException("Room is too small for this group");
+            throw new BusinessRuleException(ErrorCode.ROOM_TOO_SMALL);
         }
     }
 
@@ -256,14 +257,14 @@ public class ScheduleService {
         UUID facultyId = deanOffice.facultyId();
         return groups.findDetailed(groupId)
                 .filter(g -> g.facultyId().equals(facultyId))
-                .orElseThrow(() -> new NotFoundException("Group not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GROUP_NOT_FOUND));
     }
 
     private ScheduleResponse scheduleFor(@Nullable UUID termId,
                                          Function<AcademicTerm, List<ScheduleEntry>> entryQuery,
                                          Function<AcademicTerm, List<ClassSession>> sessionQuery) {
         AcademicTerm term = termId != null
-                ? terms.findById(termId).orElseThrow(() -> new NotFoundException("Academic term not found"))
+                ? terms.findById(termId).orElseThrow(() -> new NotFoundException(ErrorCode.TERM_NOT_FOUND))
                 : terms.findByCurrentTermTrue().orElse(null);
         if (term == null) {
             return new ScheduleResponse(null, List.of(), List.of());

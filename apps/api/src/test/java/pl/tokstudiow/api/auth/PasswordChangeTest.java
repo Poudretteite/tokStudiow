@@ -132,7 +132,7 @@ class PasswordChangeTest extends IntegrationTest {
     void wrongCurrentPasswordIsRejected() throws Exception {
         changePassword(tokenFor("anna@test.pl"), "Zle-haslo-1234", NEW_PASSWORD)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Current password is incorrect"));
+                .andExpect(jsonPath("$.code").value("CURRENT_PASSWORD_INCORRECT"));
         login("anna@test.pl", PASSWORD).andExpect(status().isOk());
     }
 

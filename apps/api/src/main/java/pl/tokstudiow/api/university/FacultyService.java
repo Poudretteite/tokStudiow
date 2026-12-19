@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.ConflictException;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.people.CurrentDeanOffice;
 
@@ -44,7 +45,7 @@ public class FacultyService {
         String name = request.name().trim();
         String shortName = request.shortName().trim();
         if (faculties.existsByNameIgnoreCaseOrShortNameIgnoreCase(name, shortName)) {
-            throw new ConflictException("Faculty with this name or short name already exists");
+            throw new ConflictException(ErrorCode.FACULTY_ALREADY_EXISTS);
         }
 
         Faculty faculty = faculties.save(new Faculty(name, shortName));
@@ -58,7 +59,7 @@ public class FacultyService {
         String name = request.name().trim();
         String shortName = request.shortName().trim();
         if (faculties.existsOtherWithNameOrShortName(id, name, shortName)) {
-            throw new ConflictException("Faculty with this name or short name already exists");
+            throw new ConflictException(ErrorCode.FACULTY_ALREADY_EXISTS);
         }
 
         Map<String, Object> before = snapshot(faculty);
@@ -73,7 +74,7 @@ public class FacultyService {
     }
 
     Faculty find(UUID id) {
-        return faculties.findById(id).orElseThrow(() -> new NotFoundException("Faculty not found"));
+        return faculties.findById(id).orElseThrow(() -> new NotFoundException(ErrorCode.FACULTY_NOT_FOUND));
     }
 
     private static Map<String, Object> snapshot(Faculty faculty) {

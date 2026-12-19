@@ -6,6 +6,7 @@ import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.attendance.ClassSessionRepository;
 import pl.tokstudiow.api.common.ConflictException;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.schedule.ScheduleEntryRepository;
 import pl.tokstudiow.api.schedule.ScheduleService;
@@ -45,7 +46,7 @@ public class RoomService {
         String building = request.building().trim();
         String number = request.number().trim();
         if (rooms.existsByBuildingIgnoreCaseAndNumberIgnoreCase(building, number)) {
-            throw new ConflictException("Room already exists in this building");
+            throw new ConflictException(ErrorCode.ROOM_ALREADY_EXISTS);
         }
 
         Room room = rooms.save(new Room(building, number, request.capacity()));
@@ -60,7 +61,7 @@ public class RoomService {
         String building = request.building().trim();
         String number = request.number().trim();
         if (rooms.existsByBuildingIgnoreCaseAndNumberIgnoreCaseAndIdNot(building, number, id)) {
-            throw new ConflictException("Room already exists in this building");
+            throw new ConflictException(ErrorCode.ROOM_ALREADY_EXISTS);
         }
         Short capacity = request.capacity();
         boolean smaller = capacity != null && (room.getCapacity() == null || capacity < room.getCapacity());
@@ -79,14 +80,14 @@ public class RoomService {
     public void delete(UUID id) {
         Room room = rooms.findByIdForUpdate(id).orElseThrow(RoomService::roomNotFound);
         if (scheduleEntries.existsByRoomId(id) || sessions.existsByRoomId(id)) {
-            throw new ConflictException("Room is used in the schedule");
+            throw new ConflictException(ErrorCode.ROOM_IN_USE);
         }
         audit.record(AUDIT_ENTITY, id, AuditAction.DELETE, snapshot(room), null);
         rooms.delete(room);
     }
 
     private static NotFoundException roomNotFound() {
-        return new NotFoundException("Room not found");
+        return new NotFoundException(ErrorCode.ROOM_NOT_FOUND);
     }
 
     private static Map<String, Object> snapshot(Room room) {

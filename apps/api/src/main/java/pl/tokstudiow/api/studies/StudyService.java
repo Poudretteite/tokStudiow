@@ -10,6 +10,7 @@ import pl.tokstudiow.api.auth.PasswordService;
 import pl.tokstudiow.api.common.BusinessRuleException;
 import pl.tokstudiow.api.common.ConflictException;
 import pl.tokstudiow.api.common.CurrentUser;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.people.DeanOfficeProfileRepository;
 import pl.tokstudiow.api.people.StudentProfile;
@@ -104,13 +105,13 @@ public class StudyService {
         UUID facultyId = myFacultyId();
         FieldOfStudy field = fields.findById(request.fieldOfStudyId())
                 .filter(f -> f.getFaculty().getId().equals(facultyId))
-                .orElseThrow(() -> new NotFoundException("Field of study not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.FIELD_OF_STUDY_NOT_FOUND));
         StudentProfile student = studentProfiles.findById(request.studentId())
-                .orElseThrow(() -> new NotFoundException("Student not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.STUDENT_NOT_FOUND));
 
         requireSemesterWithinField(request.currentSemester(), field);
         if (studies.existsByStudentUserIdAndFieldOfStudyId(student.getUserId(), field.getId())) {
-            throw new ConflictException("Student is already enrolled in this field of study");
+            throw new ConflictException(ErrorCode.STUDY_ALREADY_EXISTS);
         }
 
         Study study = studies.save(new Study(student, field, request.startYear(), request.currentSemester()));
@@ -153,10 +154,10 @@ public class StudyService {
     @Transactional
     public List<StudyResponse> batchUpdate(StudyBatchUpdateRequest request) {
         if (request.promote() == (request.status() != null)) {
-            throw new BusinessRuleException("Choose exactly one change: promotion or status");
+            throw new BusinessRuleException(ErrorCode.STUDY_CHANGE_AMBIGUOUS);
         }
         if (new HashSet<>(request.studyIds()).size() != request.studyIds().size()) {
-            throw new BusinessRuleException("Each student may appear only once in the request");
+            throw new BusinessRuleException(ErrorCode.DUPLICATE_STUDENT_IN_REQUEST);
         }
         Map<UUID, Study> facultyStudies = studies.findForFaculty(myFacultyId()).stream()
                 .collect(Collectors.toMap(Study::getId, Function.identity()));
@@ -189,12 +190,12 @@ public class StudyService {
 
     private static void requireSemesterWithinField(short semester, FieldOfStudy field) {
         if (semester > field.getSemestersCount()) {
-            throw new BusinessRuleException("Semester exceeds the length of the field of study");
+            throw new BusinessRuleException(ErrorCode.STUDY_SEMESTER_TOO_HIGH);
         }
     }
 
     private static NotFoundException notFound() {
-        return new NotFoundException("Study not found");
+        return new NotFoundException(ErrorCode.STUDY_NOT_FOUND);
     }
 
     static Map<String, Object> snapshot(Study study) {

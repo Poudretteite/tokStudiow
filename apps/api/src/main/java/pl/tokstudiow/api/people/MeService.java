@@ -3,6 +3,7 @@ package pl.tokstudiow.api.people;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pl.tokstudiow.api.common.CurrentUser;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.user.User;
 import pl.tokstudiow.api.user.UserRepository;
@@ -30,7 +31,7 @@ public class MeService {
     @Transactional(readOnly = true)
     public MeResponse me() {
         UUID id = CurrentUser.id();
-        User user = users.findById(id).orElseThrow(() -> new NotFoundException("User not found"));
+        User user = users.findById(id).orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         String albumNumber = null;
         UUID facultyId = null;

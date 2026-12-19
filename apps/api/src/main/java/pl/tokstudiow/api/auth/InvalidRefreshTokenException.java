@@ -1,8 +1,12 @@
 package pl.tokstudiow.api.auth;
 
-public class InvalidRefreshTokenException extends RuntimeException {
+import org.springframework.http.HttpStatus;
+import pl.tokstudiow.api.common.ApiException;
+import pl.tokstudiow.api.common.ErrorCode;
+
+public class InvalidRefreshTokenException extends ApiException {
 
     public InvalidRefreshTokenException() {
-        super("Invalid refresh token");
+        super(HttpStatus.UNAUTHORIZED, ErrorCode.INVALID_REFRESH_TOKEN);
     }
 }

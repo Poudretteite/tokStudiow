@@ -4,8 +4,6 @@
 
 Aplikacja webowa odwzorowująca uczelniany system zarządzania tokiem studiów, z naciskiem na bezpieczeństwo. Projekt realizowany w ramach pracy inżynierskiej.
 
-> Projekt w trakcie realizacji.
-
 ## Funkcjonalności
 - Logowanie z tokenami JWT, rotacją refresh tokenów i wykrywaniem ich kradzieży
 - Role: student, prowadzący, dziekanat, administrator
@@ -97,6 +95,18 @@ Adres serwera HTTPS wpisz w `TRUSTED_PROXY` w `.env` – inaczej nginx widzi wsz
 adresem IP, a limit nieudanych logowań na adres IP obejmuje wtedy wszystkich naraz.
 
 Nagłówki produkcyjne (w tym CSP) można sprawdzić bez Dockera: `npm run build && npm run preview` w `apps/web`.
+
+## Błędy API
+
+Każdy błąd ma ten sam format (`application/problem+json`, RFC 9457) i stały kod w polu `code`:
+
+```json
+{ "title": "Conflict", "status": 409, "detail": "Group is full", "code": "GROUP_FULL" }
+```
+
+Klient wybiera komunikat po `code`; `detail` jest tylko dla programisty i może się zmienić. Przy walidacji dochodzi
+`fields` (niepoprawne pola), przy imporcie `rows`, przy kolizji w planie `conflicts`. Lista kodów: `ErrorCode.java`,
+polskie komunikaty: `apps/web/src/i18n/errors.ts` (test pilnuje, żeby każdy kod miał tłumaczenie).
 
 ## Testy
 ```bash

@@ -8,6 +8,7 @@ import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
 import pl.tokstudiow.api.common.ConflictException;
 import pl.tokstudiow.api.common.CurrentUser;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.groups.ClassGroup;
 import pl.tokstudiow.api.groups.ClassGroupRepository;
@@ -94,20 +95,20 @@ public class GradeService {
                 ? request.gradingType()
                 : group.getCourseComponent().getGradingScale().getType();
         GradingScale scale = scales.findFirstByType(type)
-                .orElseThrow(() -> new NotFoundException("Grading scale not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GRADING_SCALE_NOT_FOUND));
 
         BigDecimal weight;
         if (type == GradingScaleType.PASS_FAIL) {
             weight = BigDecimal.ZERO;
         } else {
             if (request.weightPercent() == null || request.weightPercent().signum() <= 0) {
-                throw new BusinessRuleException("Graded assessment items need a weight greater than 0");
+                throw new BusinessRuleException(ErrorCode.ASSESSMENT_ITEM_WEIGHT_REQUIRED);
             }
             weight = request.weightPercent();
             BigDecimal current = items.sumWeights(groupId);
             BigDecimal total = (current == null ? BigDecimal.ZERO : current).add(weight);
             if (total.compareTo(MAX_TOTAL_WEIGHT) > 0) {
-                throw new BusinessRuleException("Total weight of assessment items cannot exceed 100%");
+                throw new BusinessRuleException(ErrorCode.ASSESSMENT_WEIGHTS_EXCEED_100);
             }
         }
 
@@ -140,13 +141,13 @@ public class GradeService {
         BigDecimal weight = BigDecimal.ZERO;
         if (item.getGradingScale().getType() != GradingScaleType.PASS_FAIL) {
             if (request.weightPercent() == null || request.weightPercent().signum() <= 0) {
-                throw new BusinessRuleException("Graded assessment items need a weight greater than 0");
+                throw new BusinessRuleException(ErrorCode.ASSESSMENT_ITEM_WEIGHT_REQUIRED);
             }
             weight = request.weightPercent();
             BigDecimal total = items.sumWeights(groupId);
             BigDecimal others = (total == null ? BigDecimal.ZERO : total).subtract(item.getWeightPercent());
             if (others.add(weight).compareTo(MAX_TOTAL_WEIGHT) > 0) {
-                throw new BusinessRuleException("Total weight of assessment items cannot exceed 100%");
+                throw new BusinessRuleException(ErrorCode.ASSESSMENT_WEIGHTS_EXCEED_100);
             }
         }
 
@@ -164,7 +165,7 @@ public class GradeService {
         AssessmentItem item = itemInGroup(itemId, group);
         requireItemsEditable(groupId);
         if (grades.existsByAssessmentItemId(itemId)) {
-            throw new ConflictException("Assessment item already has grades");
+            throw new ConflictException(ErrorCode.ASSESSMENT_ITEM_HAS_GRADES);
         }
         audit.record("assessment_item", itemId, AuditAction.DELETE, itemSnapshot(item), null);
         items.delete(item);
@@ -179,12 +180,12 @@ public class GradeService {
     private AssessmentItem itemInGroup(UUID itemId, ClassGroup group) {
         return items.findById(itemId)
                 .filter(i -> i.getClassGroup().getId().equals(group.getId()))
-                .orElseThrow(() -> new NotFoundException("Assessment item not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.ASSESSMENT_ITEM_NOT_FOUND));
     }
 
     private void requireItemsEditable(UUID groupId) {
         if (finalGrades.existsByGroupEnrollmentClassGroupIdAndStatus(groupId, FinalGradeStatus.APPROVED)) {
-            throw new ConflictException("Assessment items are locked after final grade approval");
+            throw new ConflictException(ErrorCode.ASSESSMENT_ITEMS_LOCKED);
         }
     }
 
@@ -247,12 +248,12 @@ public class GradeService {
         int total = 0;
         for (PartialGradeBatchRequest column : request.columns()) {
             if (!itemIds.add(column.assessmentItemId())) {
-                throw new BusinessRuleException("Each assessment item may appear only once in the import");
+                throw new BusinessRuleException(ErrorCode.GRADE_IMPORT_DUPLICATE_ITEM);
             }
             total += column.entries().size();
         }
         if (total > MAX_IMPORTED_GRADES) {
-            throw new BusinessRuleException("Import is too large");
+            throw new BusinessRuleException(ErrorCode.GRADE_IMPORT_TOO_LARGE);
         }
 
         User issuer = users.getReferenceById(CurrentUser.id());
@@ -269,12 +270,12 @@ public class GradeService {
     private List<PartialGradeResponse> issueColumn(UUID groupId, PartialGradeBatchRequest request, User issuer) {
         AssessmentItem item = items.findById(request.assessmentItemId())
                 .filter(i -> i.getClassGroup().getId().equals(groupId))
-                .orElseThrow(() -> new NotFoundException("Assessment item not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.ASSESSMENT_ITEM_NOT_FOUND));
 
         Set<UUID> seen = new HashSet<>();
         for (BatchGradeEntry entry : request.entries()) {
             if (!seen.add(entry.enrollmentId())) {
-                throw new BusinessRuleException("Each student may appear only once in the request");
+                throw new BusinessRuleException(ErrorCode.DUPLICATE_STUDENT_IN_REQUEST);
             }
         }
 
@@ -285,11 +286,11 @@ public class GradeService {
         return request.entries().stream().map(entry -> {
             GroupEnrollment enrollment = groupEnrollments.get(entry.enrollmentId());
             if (enrollment == null) {
-                throw new NotFoundException("Enrollment not found");
+                throw new NotFoundException(ErrorCode.ENROLLMENT_NOT_FOUND);
             }
             // po zatwierdzeniu oceny końcowej oceny cząstkowe są zamknięte – także nowe próby
             if (finalGrades.existsByGroupEnrollmentIdAndStatus(enrollment.getId(), FinalGradeStatus.APPROVED)) {
-                throw new ConflictException("Partial grades are locked after final grade approval");
+                throw new ConflictException(ErrorCode.PARTIAL_GRADES_LOCKED);
             }
             GradeValue value = gradeValueForItem(entry.gradeValueId(), item);
             return PartialGradeResponse.from(issueOne(enrollment, item, value, issuer));
@@ -316,11 +317,11 @@ public class GradeService {
         var term = group.getAcademicTerm();
         boolean retakePeriod = term.isRetakePeriod(LocalDate.ofInstant(grade.getIssuedAt(), clock.getZone()));
         if (!term.allowsLecturerCorrection(LocalDate.now(clock), retakePeriod)) {
-            throw new ConflictException("Correction period has ended");
+            throw new ConflictException(ErrorCode.CORRECTION_PERIOD_ENDED);
         }
         if (finalGrades.existsByGroupEnrollmentIdAndStatus(
                 grade.getGroupEnrollment().getId(), FinalGradeStatus.APPROVED)) {
-            throw new ConflictException("Partial grades are locked after final grade approval");
+            throw new ConflictException(ErrorCode.PARTIAL_GRADES_LOCKED);
         }
         return applyCorrection(grade, request.gradeValueId(), null);
     }
@@ -397,9 +398,9 @@ public class GradeService {
     /** Ocena musi pochodzić ze skali elementu zaliczenia: na element „na ocenę” nie da się wpisać „zal”. */
     private GradeValue gradeValueForItem(UUID gradeValueId, AssessmentItem item) {
         GradeValue value = gradeValues.findById(gradeValueId)
-                .orElseThrow(() -> new NotFoundException("Grade value not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.GRADE_VALUE_NOT_FOUND));
         if (!value.getGradingScale().getId().equals(item.getGradingScale().getId())) {
-            throw new BusinessRuleException("Grade value does not belong to the grading scale of this assessment item");
+            throw new BusinessRuleException(ErrorCode.GRADE_VALUE_NOT_IN_ITEM_SCALE);
         }
         return value;
     }
@@ -445,10 +446,10 @@ public class GradeService {
     }
 
     private static NotFoundException gradeNotFound() {
-        return new NotFoundException("Partial grade not found");
+        return new NotFoundException(ErrorCode.PARTIAL_GRADE_NOT_FOUND);
     }
 
     private static NotFoundException groupNotFound() {
-        return new NotFoundException("Group not found");
+        return new NotFoundException(ErrorCode.GROUP_NOT_FOUND);
     }
 }

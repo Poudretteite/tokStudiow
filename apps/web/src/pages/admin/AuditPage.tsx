@@ -1,69 +1,17 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Fragment } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { api } from '../../api/client';
-import type { AdminUser, AuditAction, AuditEntry } from '../../api/types';
+import type { AdminUser, AuditEntry } from '../../api/types';
 import { PageHeader } from '../../components/PageHeader';
 import { Panel } from '../../components/Panel';
 import { QueryState } from '../../components/QueryState';
 import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Select';
 import { Table, Td, Th, Tr } from '../../components/ui/Table';
-import { ATTEMPT_LABELS, ATTENDANCE_LABELS, ROLE_LABELS, STUDY_STATUS_LABELS } from '../../i18n/labels';
+import { ACTION_LABELS, ENTITY_LABELS, fieldLabel, nestedParts, valueLabel } from '../../lib/audit';
 
 const PAGE_SIZE = 50;
-
-const ENTITY_LABELS: Record<string, string> = {
-    user: 'Konto',
-    study: 'Przebieg studiów',
-    faculty: 'Wydział',
-    field_of_study: 'Kierunek',
-    course: 'Przedmiot',
-    academic_term: 'Semestr',
-    room: 'Sala',
-    class_group: 'Grupa zajęciowa',
-    group_enrollment: 'Zapis do grupy',
-    assessment_item: 'Element zaliczenia',
-    partial_grade: 'Ocena cząstkowa',
-    final_grade: 'Ocena końcowa',
-    class_session: 'Zajęcia',
-    attendance: 'Obecność',
-};
-
-const ACTION_LABELS: Record<AuditAction, string> = {
-    CREATE: 'utworzenie',
-    UPDATE: 'zmiana',
-    DELETE: 'usunięcie',
-};
-
-const FIELD_LABELS: Record<string, string> = {
-    firstName: 'imię',
-    lastName: 'nazwisko',
-    email: 'e-mail',
-    role: 'rola',
-    active: 'aktywne',
-    albumNumber: 'album',
-    grade: 'ocena',
-    attempt: 'próba',
-    status: 'status',
-    reason: 'powód',
-    name: 'nazwa',
-    weightPercent: 'waga',
-    currentSemester: 'semestr',
-    correctedBy: 'skorygował(a)',
-    approvedBy: 'zatwierdził(a)',
-    issuedBy: 'wystawił(a)',
-    recordedBy: 'wpisał(a)',
-};
-
-/** Wartości wyliczeniowe z backendu po polsku – reszta bez zmian. */
-const VALUE_LABELS: Record<string, string> = {
-    ...ROLE_LABELS,
-    ...ATTEMPT_LABELS,
-    ...ATTENDANCE_LABELS,
-    ...STUDY_STATUS_LABELS,
-    DRAFT: 'szkic',
-    APPROVED: 'zatwierdzona',
-};
 
 const dateTime = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'short', timeStyle: 'medium' });
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -287,7 +235,7 @@ function Changes({ entry, resolve }: { entry: AuditEntry; resolve: Resolve }) {
         <ul className="flex flex-col gap-0.5">
             {keys.map((key) => (
                 <li key={key}>
-                    <span className="text-muted">{FIELD_LABELS[key] ?? key}:</span>{' '}
+                    <span className="text-muted">{fieldLabel(key)}:</span>{' '}
                     {entry.action === 'UPDATE' && key in before && (
                         <>
                             <Value value={before[key]} resolve={resolve} /> →{' '}
@@ -307,12 +255,30 @@ function Value({ value, resolve }: { value: unknown; resolve: Resolve }) {
     if (typeof value === 'boolean') {
         return <>{value ? 'tak' : 'nie'}</>;
     }
+    const parts = nestedParts(value);
+    if (parts) {
+        // lista albo obiekt, np. formy zajęć przedmiotu – każda wartość z osobna, żeby identyfikatory zamienić na nazwy
+        return parts.length === 0 ? (
+            <span className="text-muted">brak</span>
+        ) : (
+            <>
+                {parts.map((part, index) => (
+                    <Fragment key={index}>
+                        {index > 0 && (part.startsGroup ? '; ' : ', ')}
+                        {part.label && <span className="text-muted">{part.label} </span>}
+                        <Value value={part.value} resolve={resolve} />
+                    </Fragment>
+                ))}
+            </>
+        );
+    }
     const text = String(value);
     if (UUID_PATTERN.test(text) && resolve(text)) {
         return <span className="font-semibold">{resolve(text)}</span>;
     }
-    if (VALUE_LABELS[text]) {
-        return <span className="font-semibold">{VALUE_LABELS[text]}</span>;
+    const label = valueLabel(text);
+    if (label) {
+        return <span className="font-semibold">{label}</span>;
     }
     if (UUID_PATTERN.test(text)) {
         return (

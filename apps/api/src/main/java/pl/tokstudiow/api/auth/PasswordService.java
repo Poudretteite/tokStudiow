@@ -9,6 +9,7 @@ import pl.tokstudiow.api.audit.AuditAction;
 import pl.tokstudiow.api.audit.AuditService;
 import pl.tokstudiow.api.common.BusinessRuleException;
 import pl.tokstudiow.api.common.ConflictException;
+import pl.tokstudiow.api.common.ErrorCode;
 import pl.tokstudiow.api.common.NotFoundException;
 import pl.tokstudiow.api.user.InitialPasswordGenerator;
 import pl.tokstudiow.api.user.User;
@@ -76,7 +77,7 @@ public class PasswordService {
     public TokenResponse changeOwn(UUID userId, ChangePasswordRequest request) {
         User user = users.findById(userId)
                 .filter(User::isActive)
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
         String checkedHash = user.getPasswordHash();
 
         // skradziony token nie może służyć do zgadywania hasła – ten sam limit prób co przy logowaniu
@@ -84,13 +85,13 @@ public class PasswordService {
         throttle.checkAllowed(throttleKey);
         if (!passwordEncoder.matches(request.currentPassword(), checkedHash)) {
             throttle.recordPasswordChangeFailure(userId);
-            throw new BusinessRuleException("Current password is incorrect");
+            throw new BusinessRuleException(ErrorCode.CURRENT_PASSWORD_INCORRECT);
         }
         throttle.clear(throttleKey);
         if (request.newPassword().equals(request.currentPassword())) {
-            throw new BusinessRuleException("New password must differ from the current one");
+            throw new BusinessRuleException(ErrorCode.PASSWORD_UNCHANGED);
         }
-        String problem = PasswordPolicy.violation(request.newPassword(), user.getEmail(),
+        ErrorCode problem = PasswordPolicy.violation(request.newPassword(), user.getEmail(),
                 user.getFirstName(), user.getLastName());
         if (problem != null) {
             throw new BusinessRuleException(problem);
@@ -100,10 +101,10 @@ public class PasswordService {
         return transaction.execute(status -> {
             User locked = users.findByIdForUpdate(userId)
                     .filter(User::isActive)
-                    .orElseThrow(() -> new NotFoundException("User not found"));
+                    .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
             // hasło zmieniono albo zresetowano w czasie, gdy sprawdzaliśmy obecne – sprawdzenie jest nieaktualne
             if (!locked.getPasswordHash().equals(checkedHash)) {
-                throw new ConflictException("Data was changed in the meantime");
+                throw new ConflictException(ErrorCode.CONCURRENT_MODIFICATION);
             }
             Map<String, Object> before = snapshot(locked);
             Instant now = clock.instant();
@@ -127,7 +128,7 @@ public class PasswordService {
     @Transactional
     public PasswordResetResponse reset(User user) {
         if (!user.isActive()) {
-            throw new BusinessRuleException("Account is deactivated");
+            throw new BusinessRuleException(ErrorCode.ACCOUNT_DEACTIVATED);
         }
         String password = passwordGenerator.generate();
 

@@ -3,6 +3,7 @@ package pl.tokstudiow.api.config;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -25,12 +26,18 @@ import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 import pl.tokstudiow.api.auth.JwtProperties;
 import pl.tokstudiow.api.auth.LoginThrottleProperties;
 import pl.tokstudiow.api.auth.TokenService;
+import pl.tokstudiow.api.common.ApiExceptionHandler;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -42,10 +49,24 @@ import java.util.List;
 @EnableConfigurationProperties({JwtProperties.class, LoginThrottleProperties.class})
 public class SecurityConfig {
 
-    static final String PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED";
+    static final String PASSWORD_CHANGE_REQUIRED = ApiExceptionHandler.PASSWORD_CHANGE_AUTHORITY;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) throws Exception {
+        // 401 i 403 z filtrów: nagłówek WWW-Authenticate jak dotąd, a treść w tym samym formacie co inne błędy
+        AuthenticationEntryPoint bearerEntryPoint = new BearerTokenAuthenticationEntryPoint();
+        AuthenticationEntryPoint unauthenticated = (request, response, ex) -> {
+            bearerEntryPoint.commence(request, response, ex);
+            errors.resolveException(request, response, null, ex);
+        };
+        AccessDeniedHandler bearerDenied = new BearerTokenAccessDeniedHandler();
+        AccessDeniedHandler denied = (request, response, ex) -> {
+            bearerDenied.handle(request, response, ex);
+            errors.resolveException(request, response, null, ex);
+        };
+
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 // API zwraca tylko JSON: niczego nie wolno z niego ładować ani osadzać w ramce
@@ -69,7 +90,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/dean-office/**").hasRole("DEAN_OFFICE")
                         .requestMatchers("/api/lecturer/**").hasRole("LECTURER")
                         .anyRequest().access(passwordChanged()))
+                .exceptionHandling(e -> e.authenticationEntryPoint(unauthenticated).accessDeniedHandler(denied))
                 .oauth2ResourceServer(oauth -> oauth
+                        .authenticationEntryPoint(unauthenticated)
+                        .accessDeniedHandler(denied)
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())));
         return http.build();
     }
