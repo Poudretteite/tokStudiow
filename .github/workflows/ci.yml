@@ -39,7 +39,7 @@ jobs:
           name: test-report
           path: apps/api/build/reports/tests/test
   frontend:
-    name: Frontend i wspólny pakiet – lint, typy, testy i build
+    name: Frontend – lint, testy i build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
