@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Link } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { Schedule } from '@tokstudiow/shared/api/types';
 import { formatDate } from '@tokstudiow/shared/i18n/format';
@@ -114,24 +115,28 @@ export function ScheduleScreen() {
     );
 }
 
+/** Zajęcia w planie; dotknięcie otwiera oceny i obecności grupy. */
 function ClassCard({ item }: { item: PlanItem }) {
     const struck = item.cancelled ? styles.struck : null;
     return (
-        <View
-            style={[styles.card, item.cancelled && styles.cancelledCard]}
-            accessible
-            accessibilityLabel={`${item.cancelled ? 'Odwołane: ' : ''}${item.courseName}, ${groupLabel(item)}, ${timeRange(item)}, ${item.roomLabel}`}
-        >
-            <Text style={[styles.time, struck]}>{timeRange(item)}</Text>
-            {item.cancelled && <Text style={styles.cancelled}>Odwołane</Text>}
-            <Text style={[styles.course, struck]}>{item.courseName}</Text>
-            {item.extra && <Text style={common.muted}>poza stałym planem</Text>}
-            <Text style={common.muted}>
-                {groupLabel(item)}, {item.roomLabel}
-            </Text>
-            {item.frequency !== 'WEEKLY' && <Text style={common.muted}>{frequencyText(item)}</Text>}
-            <Text style={common.muted}>{item.lecturerName}</Text>
-        </View>
+        <Link href={{ pathname: '/groups/[groupId]', params: { groupId: item.groupId } }} asChild>
+            <Pressable
+                style={({ pressed }) => [styles.card, item.cancelled && styles.cancelledCard, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityHint="Otwiera oceny i obecności"
+                accessibilityLabel={`${item.cancelled ? 'Odwołane: ' : ''}${item.courseName}, ${groupLabel(item)}, ${timeRange(item)}, ${item.roomLabel}`}
+            >
+                <Text style={[styles.time, struck]}>{timeRange(item)}</Text>
+                {item.cancelled && <Text style={styles.cancelled}>Odwołane</Text>}
+                <Text style={[styles.course, struck]}>{item.courseName}</Text>
+                {item.extra && <Text style={common.muted}>poza stałym planem</Text>}
+                <Text style={common.muted}>
+                    {groupLabel(item)}, {item.roomLabel}
+                </Text>
+                {item.frequency !== 'WEEKLY' && <Text style={common.muted}>{frequencyText(item)}</Text>}
+                <Text style={common.muted}>{item.lecturerName}</Text>
+            </Pressable>
+        </Link>
     );
 }
 
@@ -153,6 +158,7 @@ const styles = StyleSheet.create({
         gap: 2,
     },
     cancelledCard: { borderLeftColor: colors.danger, backgroundColor: colors.head },
+    pressed: { backgroundColor: colors.head },
     time: { fontSize: 15, fontWeight: '700', color: colors.ink, fontVariant: ['tabular-nums'] },
     course: { fontSize: 16, fontWeight: '600', color: colors.ink },
     cancelled: { fontSize: 14, fontWeight: '700', color: colors.danger },

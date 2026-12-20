@@ -14,6 +14,7 @@ import { formatAverage, formatDate } from '@tokstudiow/shared/i18n/format';
 import { gradeHint, parseGrade } from '@tokstudiow/shared/i18n/grades';
 import { ATTEMPT_LABELS } from '@tokstudiow/shared/i18n/labels';
 import { finalGradeDeadline, lecturerMayCorrect, type SessionDates } from '@tokstudiow/shared/lib/corrections';
+import { useUnsavedChanges } from '../../lib/useUnsavedChanges';
 
 export function FinalGrades({ group }: { group: ClassGroup }) {
     const groupId = encodeURIComponent(group.id);
@@ -99,6 +100,8 @@ function FinalGradeSheet({ groupId, dates, rows, scale, sheetKey }: SheetProps) 
             setNotice(`Zatwierdzono oceny końcowe: ${count}.`);
         },
     });
+
+    useUnsavedChanges(Object.keys(edits).length > 0);
 
     if (rows.length === 0) {
         return <p className="text-muted">Do grupy nie zapisano jeszcze studentów.</p>;

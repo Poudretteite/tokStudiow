@@ -102,21 +102,44 @@ public class StudyService {
 
     @Transactional
     public StudyResponse create(CreateStudyRequest request) {
-        UUID facultyId = myFacultyId();
-        FieldOfStudy field = fields.findById(request.fieldOfStudyId())
-                .filter(f -> f.getFaculty().getId().equals(facultyId))
-                .orElseThrow(() -> new NotFoundException(ErrorCode.FIELD_OF_STUDY_NOT_FOUND));
-        StudentProfile student = studentProfiles.findById(request.studentId())
-                .orElseThrow(() -> new NotFoundException(ErrorCode.STUDENT_NOT_FOUND));
-
+        FieldOfStudy field = myField(request.fieldOfStudyId());
         requireSemesterWithinField(request.currentSemester(), field);
+        return createOne(request.studentId(), field, request.startYear(), request.currentSemester());
+    }
+
+    /**
+     * Wielu studentów na ten sam kierunek jednym zapisem. Jeden błąd (np. student już studiuje
+     * na tym kierunku) cofa całość – dziekanat poprawia wybór i zapisuje jeszcze raz.
+     */
+    @Transactional
+    public List<StudyResponse> createMany(CreateStudiesRequest request) {
+        if (new HashSet<>(request.studentIds()).size() != request.studentIds().size()) {
+            throw new BusinessRuleException(ErrorCode.DUPLICATE_STUDENT_IN_REQUEST);
+        }
+        FieldOfStudy field = myField(request.fieldOfStudyId());
+        requireSemesterWithinField(request.currentSemester(), field);
+        return request.studentIds().stream()
+                .map(studentId -> createOne(studentId, field, request.startYear(), request.currentSemester()))
+                .toList();
+    }
+
+    private StudyResponse createOne(UUID studentId, FieldOfStudy field, short startYear, short semester) {
+        StudentProfile student = studentProfiles.findById(studentId)
+                .orElseThrow(() -> new NotFoundException(ErrorCode.STUDENT_NOT_FOUND));
         if (studies.existsByStudentUserIdAndFieldOfStudyId(student.getUserId(), field.getId())) {
             throw new ConflictException(ErrorCode.STUDY_ALREADY_EXISTS);
         }
-
-        Study study = studies.save(new Study(student, field, request.startYear(), request.currentSemester()));
+        Study study = studies.save(new Study(student, field, startYear, semester));
         audit.record(AUDIT_ENTITY, study.getId(), AuditAction.CREATE, null, snapshot(study));
         return StudyResponse.from(study);
+    }
+
+    /** Kierunek wydziału zalogowanego dziekanatu; obcy wygląda jak nieistniejący. */
+    private FieldOfStudy myField(UUID fieldOfStudyId) {
+        UUID facultyId = myFacultyId();
+        return fields.findById(fieldOfStudyId)
+                .filter(f -> f.getFaculty().getId().equals(facultyId))
+                .orElseThrow(() -> new NotFoundException(ErrorCode.FIELD_OF_STUDY_NOT_FOUND));
     }
 
     @Transactional

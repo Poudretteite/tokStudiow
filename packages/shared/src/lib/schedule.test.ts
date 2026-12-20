@@ -3,6 +3,7 @@ import type { ScheduleEntry, ScheduleSession } from '../api/types';
 import {
     appliesInWeek,
     conflictText,
+    dayPlan,
     formatWeeks,
     frequencyText,
     hourRange,
@@ -86,6 +87,34 @@ describe('weekPlan', () => {
     it('prefers the new class over the cancelled one at the same time', () => {
         const items = plan([session({ id: 'old', cancelled: true }), session({ id: 'new', startTime: '08:15:00' })]);
         expect(items.map((i) => i.id)).toEqual(['new']);
+    });
+});
+
+describe('dayPlan', () => {
+    const term = { id: 't', name: 'Zima', startDate: '2026-10-01', endDate: '2027-01-31' };
+
+    it('lists classes of one day by start time and links held classes to their session', () => {
+        const schedule = {
+            term,
+            entries: [
+                entry({ id: 'late', groupId: 'g2', startTime: '10:00:00', endTime: '11:30:00' }),
+                entry({ id: 'early' }),
+                entry({ id: 'tuesday', dayOfWeek: 2 }),
+            ],
+            sessions: [session({ id: 'held', groupId: 'g2', startTime: '10:00:00', endTime: '11:30:00' })],
+        };
+
+        const items = dayPlan(schedule, '2026-10-05');
+
+        expect(items.map((i) => i.id)).toEqual(['early', 'held']);
+        expect(items[0].sessionId).toBeUndefined();
+        expect(items[1].sessionId).toBe('held');
+    });
+
+    it('is empty outside the term or without a term', () => {
+        const schedule = { term, entries: [entry({})], sessions: [] };
+        expect(dayPlan(schedule, '2026-09-28')).toEqual([]);
+        expect(dayPlan({ ...schedule, term: null }, '2026-10-05')).toEqual([]);
     });
 });
 

@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { Link } from 'react-router';
 import {
     DAYS,
     formatMinutes,
@@ -18,15 +19,18 @@ const MINUTE_PX = 1;
 /**
  * Tygodniowy plan: na szerokim ekranie siatka dni × godzin, na telefonie lista dzień po dniu.
  * `dates` – daty dni pokazywanego tygodnia (w widoku „ten tydzień”), np. { 1: '23.11' }.
+ * `hrefOf` – dokąd prowadzi kliknięcie zajęć (np. oceny i obecności grupy); bez niego zajęcia są tylko opisem.
  */
 export function Timetable({
     entries,
     showLecturer,
     dates,
+    hrefOf,
 }: {
     entries: PlanItem[];
     showLecturer: boolean;
     dates?: Record<number, string>;
+    hrefOf?: (entry: PlanItem) => string;
 }) {
     const days = visibleDays(entries);
     const { from, to } = hourRange(entries);
@@ -75,6 +79,7 @@ export function Timetable({
                                     key={entry.id}
                                     entry={entry}
                                     showLecturer={showLecturer}
+                                    href={hrefOf?.(entry)}
                                     style={{
                                         top: (toMinutes(entry.startTime) - from) * MINUTE_PX,
                                         height: (toMinutes(entry.endTime) - toMinutes(entry.startTime)) * MINUTE_PX,
@@ -103,13 +108,15 @@ export function Timetable({
                                     .filter((e) => e.dayOfWeek === day)
                                     .sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime))
                                     .map((e) => (
-                                        <li key={e.id} className="flex gap-3 px-3 py-2">
-                                            <span
-                                                className={`w-24 shrink-0 font-semibold tabular-nums ${e.cancelled ? 'text-muted line-through' : ''}`}
-                                            >
-                                                {timeRange(e)}
-                                            </span>
-                                            <EntryDetails entry={e} showLecturer={showLecturer} />
+                                        <li key={e.id}>
+                                            <MaybeLink href={hrefOf?.(e)} className="flex gap-3 px-3 py-2">
+                                                <span
+                                                    className={`w-24 shrink-0 font-semibold tabular-nums ${e.cancelled ? 'text-muted line-through' : ''}`}
+                                                >
+                                                    {timeRange(e)}
+                                                </span>
+                                                <EntryDetails entry={e} showLecturer={showLecturer} />
+                                            </MaybeLink>
                                         </li>
                                     ))}
                             </ul>
@@ -120,18 +127,54 @@ export function Timetable({
     );
 }
 
+/** Zajęcia jako link (z wyróżnieniem po najechaniu i fokusie) albo zwykły blok. */
+function MaybeLink({
+    href,
+    className,
+    style,
+    title,
+    children,
+}: {
+    href: string | undefined;
+    className: string;
+    style?: CSSProperties;
+    title?: string;
+    children: ReactNode;
+}) {
+    if (!href) {
+        return (
+            <div className={className} style={style} title={title}>
+                {children}
+            </div>
+        );
+    }
+    return (
+        <Link
+            to={href}
+            className={`${className} hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-navy`}
+            style={style}
+            title={title}
+        >
+            {children}
+        </Link>
+    );
+}
+
 function EntryBlock({
     entry,
     showLecturer,
+    href,
     style,
 }: {
     entry: PlanItem;
     showLecturer: boolean;
+    href: string | undefined;
     style: CSSProperties;
 }) {
     const lecture = entry.componentType === 'LECTURE' && !entry.cancelled;
     return (
-        <div
+        <MaybeLink
+            href={href}
             className={`absolute overflow-hidden rounded-sm border border-l-4 px-1.5 py-1 text-xs leading-snug ${
                 entry.cancelled
                     ? 'border-dashed border-line bg-page'
@@ -144,7 +187,7 @@ function EntryBlock({
         >
             <div className={`font-semibold tabular-nums ${entry.cancelled ? 'text-muted line-through' : ''}`}>{timeRange(entry)}</div>
             <EntryDetails entry={entry} showLecturer={showLecturer} inverted={lecture} />
-        </div>
+        </MaybeLink>
     );
 }
 

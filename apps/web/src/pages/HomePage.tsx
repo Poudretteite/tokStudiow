@@ -10,6 +10,7 @@ import { PageHeader } from '../components/PageHeader';
 import { Panel } from '../components/Panel';
 import { QueryState } from '../components/QueryState';
 import { Table, Td, Th, Tr } from '../components/ui/Table';
+import { TodayClasses } from './lecturer/TodayClasses';
 import { ROLE_LABELS, STUDY_STATUS_LABELS } from '@tokstudiow/shared/i18n/labels';
 
 export function HomePage() {
@@ -42,6 +43,12 @@ export function HomePage() {
         <>
             <PageHeader title="Strona główna" />
             <p className="mb-6">Witaj, {user.firstName}.</p>
+
+            {user.role === 'LECTURER' && (
+                <div className="mb-6">
+                    <TodayClasses />
+                </div>
+            )}
 
             <div className="mb-6">
                 <Panel

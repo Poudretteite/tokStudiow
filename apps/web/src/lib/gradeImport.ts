@@ -283,3 +283,57 @@ export function checkImport(
     }
     return plan;
 }
+
+export interface PastedColumn {
+    /** tekst oceny dla zapisu w grupie (enrollmentId → wpis) */
+    drafts: Record<string, string>;
+    /** true – wiersze dopasowano po numerze albumu, false – po kolei od wskazanej osoby */
+    byAlbum: boolean;
+    /** wiersze, których nie udało się przypisać (nieznany album albo więcej wierszy niż osób) */
+    skipped: number;
+}
+
+/**
+ * Wklejenie z arkusza w kolumnę „Wpisz oceny”. Gdy wiersze mają numer albumu (np. „123456⇥4,5”),
+ * oceny trafiają do właściwych osób niezależnie od kolejności. Sama kolumna ocen wypełnia
+ * kolejne osoby od pola, w które wklejono. Pojedynczej wartości nie obsługujemy (zwykłe wklejenie).
+ */
+export function pasteColumn(text: string, roster: RosterEntry[], startIndex: number): PastedColumn | null {
+    const lines = text.replace(/\r/g, '').split('\n');
+    if (lines.at(-1)?.trim() === '') {
+        lines.pop();
+    }
+    const rows = lines.map((line) => line.split(/\t|;/).map((cell) => cell.trim()));
+    if (rows.length < 2 && (rows[0]?.length ?? 0) < 2) {
+        return null;
+    }
+
+    const byAlbumNumber = new Map(roster.map((s) => [normalizeAlbum(s.albumNumber), s.enrollmentId]));
+    const albumCell = (row: string[]) => row.findIndex((cell) => byAlbumNumber.has(normalizeAlbum(cell)));
+    const drafts: Record<string, string> = {};
+    let skipped = 0;
+
+    if (rows.some((row) => row.length >= 2 && albumCell(row) >= 0)) {
+        for (const row of rows) {
+            const index = albumCell(row);
+            // ocena to ostatnia niepusta komórka obok albumu (zwykle po nazwisku i imieniu)
+            const grade = row.filter((cell, i) => i !== index && cell !== '').at(-1);
+            if (index < 0 || grade === undefined) {
+                skipped++;
+            } else {
+                drafts[byAlbumNumber.get(normalizeAlbum(row[index]))!] = grade;
+            }
+        }
+        return { drafts, byAlbum: true, skipped };
+    }
+
+    rows.forEach((row, i) => {
+        const student = roster[startIndex + i];
+        if (student) {
+            drafts[student.enrollmentId] = row[0];
+        } else {
+            skipped++;
+        }
+    });
+    return { drafts, byAlbum: false, skipped };
+}

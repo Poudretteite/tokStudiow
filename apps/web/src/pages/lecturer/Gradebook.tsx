@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { api } from '../../api/client';
 import type { AssessmentItem, ClassGroup, GradingScale, PartialGrade, RosterEntry } from '@tokstudiow/shared/api/types';
 import { Panel } from '../../components/Panel';
@@ -14,6 +14,8 @@ import { formatDate } from '@tokstudiow/shared/i18n/format';
 import { gradeHint, parseGrade } from '@tokstudiow/shared/i18n/grades';
 import { splitAttempts } from '@tokstudiow/shared/lib/attempts';
 import { GradeImportDialog } from './GradeImportDialog';
+import { useUnsavedChanges } from '../../lib/useUnsavedChanges';
+import { pasteColumn } from '../../lib/gradeImport';
 import { lecturerMayCorrect, partialGradeDeadline, sessionSummary } from '@tokstudiow/shared/lib/corrections';
 
 export function Gradebook({ group }: { group: ClassGroup }) {
@@ -104,6 +106,7 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
     const [notice, setNotice] = useState<string | null>(null);
     const [correction, setCorrection] = useState<CorrectionTarget | null>(null);
     const [importing, setImporting] = useState(false);
+    const [pasted, setPasted] = useState<string | null>(null);
     const inputs = useRef<(HTMLInputElement | null)[]>([]);
     const saveButton = useRef<HTMLButtonElement>(null);
     // termin korekty zależy od tego, czy ocenę wpisano w sesji, czy w sesji poprawkowej
@@ -140,8 +143,10 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
             setNotice(`Zapisano oceny: ${toSave.length}.`);
             setActiveItemId(null);
             setDrafts({});
+            setPasted(null);
         },
     });
+    useUnsavedChanges(activeItemId !== null && Object.values(drafts).some((text) => text.trim() !== ''));
 
     if (students.length === 0) {
         return <p className="text-muted">Do grupy nie zapisano jeszcze studentów.</p>;
@@ -153,6 +158,7 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
     function start(itemId: string) {
         setActiveItemId(itemId);
         setDrafts({});
+        setPasted(null);
         setNotice(null);
         save.reset();
         requestAnimationFrame(() => inputs.current[0]?.focus());
@@ -161,6 +167,7 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
     function cancel() {
         setActiveItemId(null);
         setDrafts({});
+        setPasted(null);
         save.reset();
     }
 
@@ -190,6 +197,26 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
             event.preventDefault();
             inputs.current[index - 1]?.focus();
         }
+    }
+
+    // kolumna z Excela wklejona w pole: wypełnia kolejne osoby albo – z numerami albumów – właściwe osoby
+    function handlePaste(event: ClipboardEvent<HTMLInputElement>, index: number) {
+        const result = pasteColumn(event.clipboardData.getData('text'), students, index);
+        if (!result) {
+            return;
+        }
+        event.preventDefault();
+        setDrafts((current) => ({ ...current, ...result.drafts }));
+        const count = Object.keys(result.drafts).length;
+        const first = students[index];
+        setPasted(
+            `Wklejono oceny: ${count}` +
+                (result.byAlbum
+                    ? ' (dopasowane po numerze albumu)'
+                    : `, od osoby: ${first.lastName} ${first.firstName}`) +
+                (result.skipped > 0 ? `; pominięte wiersze: ${result.skipped}` : '') +
+                '. Sprawdź i zapisz.',
+        );
     }
 
     function handleSubmit(event: FormEvent) {
@@ -333,6 +360,7 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
                                                         setDrafts((d) => ({ ...d, [student.enrollmentId]: text }));
                                                     }}
                                                     onKeyDown={(e) => handleKeyDown(e, index)}
+                                                    onPaste={(e) => handlePaste(e, index)}
                                                     aria-label={`Ocena: ${student.firstName} ${student.lastName}`}
                                                     aria-invalid={value === null}
                                                     autoComplete="off"
@@ -392,9 +420,10 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
                                 </select>
                             </label>
                             <p className="w-full text-sm text-muted">
-                                {activeItem.name}: wpisz ocenę i naciśnij Enter, aby przejść do następnej osoby. Puste pola zostaną
-                                pominięte. Jeśli osoba ma już ocenę, nowa zostanie zapisana jako kolejna próba (poprawa).
+                                {activeItem.name}: wpisz ocenę i naciśnij Enter, aby przejść do następnej osoby, albo wklej kolumnę
+                                ocen z Excela (z numerami albumów trafią do właściwych osób). Puste pola zostaną pominięte. Jeśli osoba ma już ocenę, nowa zostanie zapisana jako kolejna próba (poprawa).
                             </p>
+                            {pasted && <p className="w-full text-sm font-semibold text-navy">{pasted}</p>}
                             {hasInvalid && <Alert>Popraw oceny zaznaczone na czerwono.</Alert>}
                             {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
                         </div>
