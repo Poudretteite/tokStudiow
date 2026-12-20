@@ -1,0 +1,50 @@
+% Strona tytułowa według wzoru (Załącznik 1 do wytycznych). Logo uczelni: plik logo-ur.png w tym katalogu
+% (bez niego strona powstaje bez logo). Nazwisko promotora w dopełniaczu.
+\thispagestyle{empty}
+\begingroup
+\setlength{\parindent}{0pt}
+\begin{minipage}[t]{0.68\textwidth}
+  \vspace{0pt}
+  {\bfseries UNIWERSYTET RZESZOWSKI\par}
+  {\bfseries Wydział Nauk Ścisłych i Technicznych\par}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.25\textwidth}
+  \vspace{0pt}\raggedleft
+  \IfFileExists{logo-ur.png}{\includegraphics[width=2.2cm]{logo-ur.png}}{}
+\end{minipage}
+
+\vspace{3cm}
+\begin{center}
+  Natalia Skorupa\par
+  \vspace{6pt}
+  Nr albumu: 131511\par
+  \vspace{6pt}
+  Informatyka\par
+  \vspace{2.5cm}
+  {\bfseries\fontsize{16}{20}\selectfont Aplikacja do zarządzania tokiem studiów\par}
+\end{center}
+
+\vspace{2.5cm}
+\hfill
+\begin{minipage}{0.45\textwidth}
+  Praca inżynierska
+\end{minipage}
+
+\vspace{3cm}
+\hfill
+\begin{minipage}{0.45\textwidth}
+  Praca wykonana pod kierunkiem\par
+  \vspace{6pt}
+  dr.~Krzysztofa Balickiego
+\end{minipage}
+
+\vfill
+\begin{center}
+  Rzeszów, 2026
+\end{center}
+\endgroup
+\clearpage
+% odwrocie strony tytułowej (druk dwustronny)
+\thispagestyle{empty}
+\mbox{}
+\clearpage

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import { PageHeader } from '../components/PageHeader';
 import { Panel } from '../components/Panel';
 import { Alert } from '../components/ui/Alert';

@@ -1,19 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, refreshAccessToken, setAccessToken, setSessionExpiredHandler } from '../api/client';
 import type { Me } from '@tokstudiow/shared/api/types';
 import { loginErrorMessage } from '@tokstudiow/shared/lib/loginError';
-
-interface AuthState {
-    user: Me | null;
-    loading: boolean;
-    login: (email: string, password: string) => Promise<void>;
-    logout: () => Promise<void>;
-    /** zmienia hasło; serwer kończy inne sesje i wydaje nowe tokeny dla tej karty */
-    changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
-}
-
-const AuthContext = createContext<AuthState | null>(null);
+import { AuthContext } from './useAuth';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<Me | null>(null);
@@ -80,12 +70,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         [user, loading, login, logout, changePassword],
     );
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth(): AuthState {
-    const context = useContext(AuthContext);
-    if (!context) {
-        throw new Error('useAuth must be used inside AuthProvider');
-    }
-    return context;
 }

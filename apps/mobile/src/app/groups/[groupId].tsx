@@ -8,6 +8,7 @@ import { ATTENDANCE_LABELS, COMPONENT_LABELS } from '@tokstudiow/shared/i18n/lab
 import { attendanceSummary, itemGrades, itemWeight } from '@tokstudiow/shared/lib/studentGroup';
 import { session } from '../../api';
 import { QueryState } from '../../components/QueryState';
+import { StaleNote } from '../../components/StaleNote';
 import { colors, common } from '../../theme';
 
 type Section = 'grades' | 'attendance';
@@ -70,11 +71,16 @@ export default function GroupScreen() {
             </View>
 
             {section === 'grades' ? (
-                <QueryState query={items}>
-                    {(itemList) => (
-                        <QueryState query={grades}>{(gradeList) => <Grades items={itemList} grades={gradeList} />}</QueryState>
-                    )}
-                </QueryState>
+                <>
+                    <StaleNote queries={[items, grades]} />
+                    <QueryState query={items} staleNote={false}>
+                        {(itemList) => (
+                            <QueryState query={grades} staleNote={false}>
+                                {(gradeList) => <Grades items={itemList} grades={gradeList} />}
+                            </QueryState>
+                        )}
+                    </QueryState>
+                </>
             ) : (
                 <QueryState query={attendance}>{(records) => <Attendance records={records} />}</QueryState>
             )}

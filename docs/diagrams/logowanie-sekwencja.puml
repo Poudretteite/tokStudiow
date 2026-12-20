@@ -1,0 +1,48 @@
+@startuml
+' Logowanie, odświeżanie sesji i wykrycie kradzieży refresh tokenu. Render: docs/diagrams/README.md
+skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam sequenceMessageAlign center
+skinparam ParticipantBackgroundColor #f4f6f9
+skinparam ParticipantBorderColor #1f3a5f
+skinparam ArrowColor #1f3a5f
+autonumber
+title Logowanie i odświeżanie sesji (JWT + rotacja refresh tokenów)
+
+actor Użytkownik as U
+participant "Aplikacja\n(web / mobile)" as C
+participant "API\n(Spring Security)" as A
+database "PostgreSQL" as D
+
+U -> C : login (bez domeny) i hasło
+C -> A : POST /api/auth/login
+A -> D : limit nieudanych prób\n(konto i adres IP)
+A -> D : konto, hash BCrypt
+alt dane poprawne
+  A -> D : zapis refresh tokenu (skrót SHA-256, rodzina sesji)
+  A --> C : token dostępu JWT (15 min)\n+ refresh token (web: ciasteczko HttpOnly, Secure, SameSite=Strict;\nmobile: SecureStore)
+else hasło startowe
+  A --> C : token tylko z uprawnieniem PASSWORD_CHANGE_REQUIRED
+  C -> U : ekran wymuszonej zmiany hasła
+else dane błędne
+  A -> D : licznik nieudanych prób
+  A --> C : 401 INVALID_CREDENTIALS
+end
+
+== Zwykła praca ==
+C -> A : żądanie z nagłówkiem Authorization: Bearer <JWT>
+A -> A : podpis HS256, wydawca, rola (RBAC),\nwłasność obiektu (inaczej 404)
+A --> C : dane
+
+== Token dostępu wygasł ==
+C -> A : POST /api/auth/refresh (refresh token)
+A -> D : czy token aktywny?
+alt aktywny
+  A -> D : unieważnienie starego, nowy token w tej samej rodzinie (rotacja)
+  A --> C : nowy JWT + nowy refresh token
+else użyty ponownie po rotacji (kradzież)
+  A -> D : unieważnienie całej rodziny – koniec sesji
+  A --> C : 401, ponowne logowanie
+end
+@enduml

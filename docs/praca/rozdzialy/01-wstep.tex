@@ -1,0 +1,74 @@
+\chapter{Wstęp}
+
+Codzienne funkcjonowanie uczelni wyższej opiera się na ciągłej wymianie informacji między studentami,
+wykładowcami i pracownikami administracji. Choć rozbudowane systemy informatyczne – takie jak powszechnie znany
+USOS – stały się w tym kontekście standardem, ich użytkownicy często zmagają się z interfejsem o ograniczonej
+intuicyjności, skomplikowaną nawigacją i brakiem wygodnego dostępu z poziomu smartfona. W efekcie załatwienie
+prostej sprawy w dziekanacie czy szybkie sprawdzenie planu zajęć zajmuje więcej czasu, niż wymaga sama
+czynność.
+
+Problem ten można ograniczyć, projektując system wokół najczęstszych czynności jego użytkowników i udostępniając
+podstawowe funkcje także w aplikacji mobilnej, działającej również przy braku połączenia z internetem.
+
+W niniejszej pracy przedstawiono projekt oraz implementację autorskiej platformy do zarządzania tokiem studiów
+o nazwie \emph{tokStudiow}. System łączy środowisko webowe z dedykowaną aplikacją mobilną dla studentów, tworząc
+spójne i scentralizowane narzędzie. Szczególny nacisk położono na ergonomię (UX/UI) – interfejs zaprojektowano
+tak, aby najczęstsze czynności, takie jak wpisanie ocen całej grupy czy sprawdzenie obecności, wymagały jak
+najmniejszej liczby kroków – oraz na bezpieczeństwo danych osobowych i edukacyjnych.
+
+\section{Cel pracy}
+
+Głównym celem pracy jest zaprojektowanie i wdrożenie funkcjonalnego prototypu systemu, który usprawni
+komunikację i organizację w społeczności akademickiej. Opracowana platforma – składająca się z aplikacji webowej
+oraz mobilnej – ma stanowić szybszą i bardziej przyjazną alternatywę dla obecnych na rynku rozwiązań w zakresie
+podstawowych procesów dydaktycznych.
+
+Do szczegółowych celów projektu należą:
+\begin{itemize}
+  \item \textbf{Maksymalizacja szybkości i wygody użytkowania} – interfejs, który istotnie skraca czas potrzebny
+    na wykonanie podstawowych operacji. Zarówno odczyt wyników, jak i wprowadzanie ocen przez prowadzącego
+    powinny wymagać minimalnej liczby interakcji.
+  \item \textbf{Zapewnienie mobilności} – aplikacja mobilna, która daje studentom natychmiastowy dostęp do planu
+    zajęć, ocen, obecności, indeksu i ogłoszeń z dowolnego miejsca, także bez połączenia z internetem (na danych
+    zapisanych przy ostatnim połączeniu).
+  \item \textbf{Elastyczność struktury organizacyjnej} – administracja może odwzorować strukturę wydziału
+    (kierunki, przedmioty, formy zajęć, skale ocen, semestry, sale) bez ingerencji w kod źródłowy.
+  \item \textbf{Bezpieczeństwo i rozliczalność} – ochrona danych zgodnie z dobrymi praktykami (OWASP, NIST),
+    kontrola dostępu na poziomie ról i pojedynczych obiektów oraz niezmienialny dziennik zdarzeń.
+  \item \textbf{Wiarygodność techniczna} – spójność danych przy równoczesnej pracy wielu użytkowników oraz
+    automatyczne testy obejmujące logikę biznesową, interfejs API i najważniejsze scenariusze w przeglądarce.
+\end{itemize}
+
+\section{Zakres pracy}
+
+Zakres pracy obejmuje opracowanie i implementację środowiska w architekturze klient–serwer, złożonego
+z responsywnej aplikacji webowej, natywnej aplikacji mobilnej oraz wspólnego backendu udostępniającego
+interfejs REST API. W szczególności w pracy uwzględniono:
+\begin{itemize}
+  \item zaprojektowanie modelu relacyjnej bazy danych odzwierciedlającego strukturę organizacyjną uczelni oraz
+    przebieg studiów studenta;
+  \item implementację logiki biznesowej i mechanizmów bezpieczeństwa opartych na czterech rolach: administratora,
+    pracownika dziekanatu, prowadzącego i studenta;
+  \item moduł administracyjny do konfiguracji uczelni (wydziały, semestry, sale) i zarządzania kontami;
+  \item moduł dziekanatu: kierunki i przedmioty, import studentów, grupy zajęciowe i zapisy, układanie planu
+    zajęć z kontrolą kolizji, korekty ocen;
+  \item moduł prowadzącego: elektroniczny dziennik ocen cząstkowych, oceny końcowe, ewidencja obecności
+    i ogłoszenia;
+  \item moduł studenta w przeglądarce i w aplikacji mobilnej: plan zajęć, oceny, obecności, indeks ze średnią
+    i ogłoszenia;
+  \item środowisko uruchomieniowe w kontenerach Docker oraz ciągłą integrację z testami i skanami bezpieczeństwa.
+\end{itemize}
+
+Zakres pracy nie obejmuje rekrutacji, integracji z systemami płatności (np. obsługi czesnego) i sprawozdawczości
+centralnej (POL-on), obsługi stypendiów, praktyk, ankiet, szkoleń i prac dyplomowych, narzędzi e-learningowych
+oraz modułów kadrowo-płacowych. Rozwiązanie jest wyspecjalizowanym narzędziem skupionym na kluczowych procesach
+dydaktycznych i komunikacyjnych; wymienione obszary są wskazane jako kierunki dalszego rozwoju
+w rozdziale~\ref{rozdz:podsumowanie}.
+
+\section{Struktura pracy}
+
+Rozdział~\ref{rozdz:analiza} przedstawia problem i przegląd istniejących rozwiązań. Rozdział~\ref{rozdz:projekt}
+zawiera wymagania, opis ról, diagramy przypadków użycia i architektury oraz model danych.
+Rozdział~\ref{rozdz:implementacja} opisuje wykorzystane technologie i najważniejsze rozwiązania implementacyjne,
+w tym ergonomię interfejsu. Rozdział~\ref{rozdz:bezpieczenstwo} poświęcono zabezpieczeniom systemu,
+a rozdział~\ref{rozdz:testy} – testom i ich wynikom. Pracę zamyka podsumowanie z kierunkami rozwoju.

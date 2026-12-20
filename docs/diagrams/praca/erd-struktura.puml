@@ -1,0 +1,26 @@
+@startuml
+!include _styl.iuml
+hide circle
+hide methods
+hide stereotypes
+hide members
+top to bottom direction
+entity faculties
+entity fields_of_study
+entity courses
+entity course_components
+entity grading_scales
+entity academic_terms
+entity rooms
+entity class_groups
+entity lecturer_profiles
+fields_of_study }o--|| faculties
+courses }o--|| fields_of_study
+course_components }o--|| courses
+course_components }o--|| grading_scales
+class_groups }o--|| course_components
+class_groups }o--|| academic_terms
+class_groups }o--|| lecturer_profiles
+lecturer_profiles }o--|| faculties
+rooms -[hidden]- academic_terms
+@enduml

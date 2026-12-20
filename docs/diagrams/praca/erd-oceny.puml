@@ -1,0 +1,23 @@
+@startuml
+!include _styl.iuml
+hide circle
+hide methods
+hide stereotypes
+hide members
+top to bottom direction
+entity class_groups
+entity group_enrollments
+entity assessment_items
+entity grading_scales
+entity grade_values
+entity partial_grades
+entity final_grades
+group_enrollments }o--|| class_groups
+assessment_items }o--|| class_groups
+grade_values }o--|| grading_scales
+partial_grades }o--|| assessment_items
+partial_grades }o--|| group_enrollments
+partial_grades }o--|| grade_values
+final_grades }o--|| group_enrollments
+final_grades }o--|| grade_values
+@enduml

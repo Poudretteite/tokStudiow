@@ -1,5 +1,6 @@
 plugins {
     java
+    jacoco
     id("org.springframework.boot") version "4.1.1"
     id("io.spring.dependency-management") version "1.1.7"
 }
@@ -32,12 +33,33 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
+    // dokumentacja API (OpenAPI + Swagger UI) – włączona tylko w profilu dev, zob. application.yaml
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.3.0")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.testcontainers:testcontainers-postgresql")
 }
 
 tasks.withType<Test> {
     useJUnitPlatform()
+}
+
+// Pokrycie kodu testami (JaCoCo): raport po ./gradlew test w build/reports/jacoco/test/html/index.html
+jacoco {
+    toolVersion = "0.8.16"
+}
+tasks.named<Test>("test") {
+    finalizedBy(tasks.named("jacocoTestReport"))
+}
+tasks.named<JacocoReport>("jacocoTestReport") {
+    dependsOn(tasks.named("test"))
+    reports {
+        xml.required = true
+        html.required = true
+    }
+    // dane pokazowe dla trybu dev nie są logiką systemu – nie zaniżają ani nie zawyżają wyniku
+    classDirectories.setFrom(files(classDirectories.files.map {
+        fileTree(it) { exclude("pl/tokstudiow/api/dev/**") }
+    }))
 }
 
 // Szybkie testy jednostkowe, bez bazy i Dockera: ./gradlew unitTest (./gradlew test uruchamia wszystkie)

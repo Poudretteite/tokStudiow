@@ -1,0 +1,331 @@
+@startuml
+' Wygenerowane ze schematu bazy (migracje Flyway). Render: docs/diagrams/README.md
+skinparam dpi 150
+skinparam linetype polyline
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam roundCorner 4
+skinparam class {
+  BackgroundColor White
+  BorderColor #1f3a5f
+  ArrowColor #1f3a5f
+}
+skinparam package {
+  BorderColor #8a9bb0
+  FontStyle bold
+}
+hide circle
+hide methods
+hide stereotypes
+title Model danych – tabele, klucze główne (PK) i obce (FK)
+package "Struktura uczelni" {
+  entity faculties {
+    * id : uuid <<PK>>
+    --
+    * name : varchar
+    * short_name : varchar
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity fields_of_study {
+    * id : uuid <<PK>>
+    --
+    * faculty_id : uuid <<FK>>
+    * name : varchar
+    * level : varchar
+    * mode : varchar
+    * semesters_count : smallint
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity courses {
+    * id : uuid <<PK>>
+    --
+    * field_of_study_id : uuid <<FK>>
+    * code : varchar
+    * name : varchar
+    * ects : smallint
+    * semester_number : smallint
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity course_components {
+    * id : uuid <<PK>>
+    --
+    * course_id : uuid <<FK>>
+    * type : varchar
+    * hours : smallint
+    * grading_scale_id : uuid <<FK>>
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity academic_terms {
+    * id : uuid <<PK>>
+    --
+    * name : varchar
+    * type : varchar
+    * start_date : date
+    * end_date : date
+    * is_current : boolean
+    * created_at : timestamptz
+    * updated_at : timestamptz
+    * exam_session_end : date
+    * retake_session_end : date
+  }
+  entity rooms {
+    * id : uuid <<PK>>
+    --
+    * building : varchar
+    * number : varchar
+    capacity : smallint
+  }
+}
+package "Konta i bezpieczeństwo" {
+  entity users {
+    * id : uuid <<PK>>
+    --
+    * first_name : varchar
+    * last_name : varchar
+    * email : varchar
+    * password_hash : varchar
+    * role : varchar
+    phone_number : varchar
+    * is_active : boolean
+    * created_at : timestamptz
+    * updated_at : timestamptz
+    * must_change_password : boolean
+    password_changed_at : timestamptz
+  }
+  entity student_profiles {
+    * user_id : uuid <<PK>> <<FK>>
+    --
+    * album_number : varchar
+    birthdate : date
+  }
+  entity lecturer_profiles {
+    * user_id : uuid <<PK>> <<FK>>
+    --
+    * faculty_id : uuid <<FK>>
+    academic_title : varchar
+    office_room : varchar
+    consultation_hours : varchar
+  }
+  entity dean_office_profiles {
+    * user_id : uuid <<PK>> <<FK>>
+    --
+    * faculty_id : uuid <<FK>>
+  }
+  entity refresh_tokens {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * token_hash : varchar
+    * expires_at : timestamptz
+    revoked_at : timestamptz
+    * created_at : timestamptz
+    * family_id : uuid
+    revoke_reason : varchar
+  }
+  entity login_throttle {
+    * key_hash : varchar <<PK>>
+    --
+    * failures : integer
+    * window_started_at : timestamptz
+    locked_until : timestamptz
+  }
+  entity push_devices {
+    * id : uuid <<PK>>
+    --
+    * user_id : uuid <<FK>>
+    * expo_push_token : varchar
+    * platform : varchar
+    * last_seen_at : timestamptz
+  }
+  entity audit_log {
+    * id : uuid <<PK>>
+    --
+    actor_id : uuid <<FK>>
+    * entity_type : varchar
+    * entity_id : uuid
+    * action : varchar
+    old_value : jsonb
+    new_value : jsonb
+    * created_at : timestamptz
+  }
+}
+package "Zajęcia i plan" {
+  entity studies {
+    * id : uuid <<PK>>
+    --
+    * student_id : uuid <<FK>>
+    * field_of_study_id : uuid <<FK>>
+    * start_year : smallint
+    * current_semester : smallint
+    * status : varchar
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity class_groups {
+    * id : uuid <<PK>>
+    --
+    * course_component_id : uuid <<FK>>
+    * academic_term_id : uuid <<FK>>
+    * lecturer_id : uuid <<FK>>
+    * group_number : smallint
+    capacity : smallint
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity group_enrollments {
+    * id : uuid <<PK>>
+    --
+    * class_group_id : uuid <<FK>>
+    * study_id : uuid <<FK>>
+    * enrolled_at : timestamptz
+  }
+  entity schedule_entries {
+    * id : uuid <<PK>>
+    --
+    * class_group_id : uuid <<FK>>
+    * room_id : uuid <<FK>>
+    * day_of_week : smallint
+    * start_time : time
+    * end_time : time
+    * frequency : varchar
+    * created_at : timestamptz
+    * updated_at : timestamptz
+    selected_weeks : varchar
+  }
+  entity class_sessions {
+    * id : uuid <<PK>>
+    --
+    * class_group_id : uuid <<FK>>
+    schedule_entry_id : uuid <<FK>>
+    room_id : uuid <<FK>>
+    * date : date
+    * start_time : time
+    * end_time : time
+    * is_cancelled : boolean
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity attendance {
+    * id : uuid <<PK>>
+    --
+    * class_session_id : uuid <<FK>>
+    * group_enrollment_id : uuid <<FK>>
+    * status : varchar
+    * recorded_by : uuid <<FK>>
+    * recorded_at : timestamptz
+  }
+  entity announcements {
+    * id : uuid <<PK>>
+    --
+    * author_id : uuid <<FK>>
+    * title : varchar
+    * content : text
+    class_group_id : uuid <<FK>>
+    field_of_study_id : uuid <<FK>>
+    * created_at : timestamptz
+    * updated_at : timestamptz
+    faculty_id : uuid <<FK>>
+  }
+}
+package "Oceny" {
+  entity grading_scales {
+    * id : uuid <<PK>>
+    --
+    * name : varchar
+    * type : varchar
+  }
+  entity grade_values {
+    * id : uuid <<PK>>
+    --
+    * grading_scale_id : uuid <<FK>>
+    * label : varchar
+    numeric_value : numeric
+    * is_passing : boolean
+    * sort_order : smallint
+  }
+  entity assessment_items {
+    * id : uuid <<PK>>
+    --
+    * class_group_id : uuid <<FK>>
+    * name : varchar
+    * weight_percent : numeric
+    * order_index : smallint
+    planned_date : date
+    * created_at : timestamptz
+    * updated_at : timestamptz
+    * grading_scale_id : uuid <<FK>>
+  }
+  entity partial_grades {
+    * id : uuid <<PK>>
+    --
+    * group_enrollment_id : uuid <<FK>>
+    * assessment_item_id : uuid <<FK>>
+    * grade_value_id : uuid <<FK>>
+    * attempt : smallint
+    * issued_by : uuid <<FK>>
+    * issued_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+  }
+  entity final_grades {
+    * id : uuid <<PK>>
+    --
+    * group_enrollment_id : uuid <<FK>>
+    * grade_value_id : uuid <<FK>>
+    * attempt : varchar
+    * status : varchar
+    approved_by : uuid <<FK>>
+    approved_at : timestamptz
+    * created_at : timestamptz
+    * updated_at : timestamptz
+    * version : bigint
+  }
+}
+announcements }o--|| users : author_id
+announcements }o--|| class_groups : class_group_id
+announcements }o--|| faculties : faculty_id
+announcements }o--|| fields_of_study : field_of_study_id
+assessment_items }o--|| class_groups : class_group_id
+assessment_items }o--|| grading_scales : grading_scale_id
+attendance }o--|| class_sessions : class_session_id
+attendance }o--|| group_enrollments : group_enrollment_id
+attendance }o--|| users : recorded_by
+audit_log }o--|| users : actor_id
+class_groups }o--|| academic_terms : academic_term_id
+class_groups }o--|| course_components : course_component_id
+class_groups }o--|| lecturer_profiles : lecturer_id
+class_sessions }o--|| class_groups : class_group_id
+class_sessions }o--|| rooms : room_id
+class_sessions }o--|| schedule_entries : schedule_entry_id
+course_components }o--|| courses : course_id
+course_components }o--|| grading_scales : grading_scale_id
+courses }o--|| fields_of_study : field_of_study_id
+dean_office_profiles }o--|| faculties : faculty_id
+dean_office_profiles }o--|| users : user_id
+fields_of_study }o--|| faculties : faculty_id
+final_grades }o--|| users : approved_by
+final_grades }o--|| grade_values : grade_value_id
+final_grades }o--|| group_enrollments : group_enrollment_id
+grade_values }o--|| grading_scales : grading_scale_id
+group_enrollments }o--|| class_groups : class_group_id
+group_enrollments }o--|| studies : study_id
+lecturer_profiles }o--|| faculties : faculty_id
+lecturer_profiles }o--|| users : user_id
+partial_grades }o--|| assessment_items : assessment_item_id
+partial_grades }o--|| grade_values : grade_value_id
+partial_grades }o--|| group_enrollments : group_enrollment_id
+partial_grades }o--|| users : issued_by
+push_devices }o--|| users : user_id
+refresh_tokens }o--|| users : user_id
+schedule_entries }o--|| class_groups : class_group_id
+schedule_entries }o--|| rooms : room_id
+student_profiles }o--|| users : user_id
+studies }o--|| fields_of_study : field_of_study_id
+studies }o--|| student_profiles : student_id
+note bottom of push_devices : zarezerwowane na powiadomienia push\n(aplikacja mobilna), jeszcze nieużywane
+@enduml

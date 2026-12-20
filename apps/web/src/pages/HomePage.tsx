@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { api } from '../api/client';
 import type { Announcement, Study } from '@tokstudiow/shared/api/types';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import { AnnouncementList } from '../components/AnnouncementList';
 import { ANNOUNCEMENTS_KEY } from '@tokstudiow/shared/lib/announcements';
 import { PageHeader } from '../components/PageHeader';

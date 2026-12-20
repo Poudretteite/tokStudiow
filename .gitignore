@@ -21,6 +21,9 @@ node_modules/
 .pnpm-store/
 dist/
 coverage/
+# Playwright
+test-results/
+playwright-report/
 *.tsbuildinfo
 
 # Logi

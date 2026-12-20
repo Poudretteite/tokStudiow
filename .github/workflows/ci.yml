@@ -38,6 +38,30 @@ jobs:
         with:
           name: test-report
           path: apps/api/build/reports/tests/test
+
+      # pokrycie kodu (JaCoCo) w podsumowaniu przebiegu i jako raport HTML do pobrania
+      - name: Pokrycie kodu
+        if: success()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+          root = ET.parse("build/reports/jacoco/test/jacocoTestReport.xml").getroot()
+          print("### Pokrycie kodu API (JaCoCo)\n\n| Miara | Pokrycie |\n|---|---|")
+          names = {"INSTRUCTION": "Instrukcje", "BRANCH": "Gałęzie", "LINE": "Linie", "METHOD": "Metody", "CLASS": "Klasy"}
+          for c in root.findall("counter"):
+              if c.get("type") in names:
+                  missed, covered = int(c.get("missed")), int(c.get("covered"))
+                  print(f"| {names[c.get('type')]} | {100 * covered / (missed + covered):.1f}% |")
+          PY
+
+      - name: Raport pokrycia i specyfikacja OpenAPI
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage-and-openapi
+          path: |
+            apps/api/build/reports/jacoco/test/html
+            apps/api/build/openapi.json
   frontend:
     name: Frontend – lint, testy i build
     runs-on: ubuntu-latest
@@ -53,7 +77,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      # testy z pokryciem kodu (shared i web), mobile – same testy
+      - run: npm run coverage
+      - run: npm test --workspace mobile
       - run: npm run build
       # paczka JS aplikacji mobilnej (Metro): czy importy, także z packages/shared, się rozwiązują
       - run: npm run bundle --workspace mobile
@@ -74,6 +100,66 @@ jobs:
       - name: Konfiguracja nginx
         run: >
           docker run --rm --add-host api:127.0.0.1 tokstudiow-web nginx -t
+
+  e2e:
+    name: Testy end-to-end (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # cały system w Dockerze z danymi pokazowymi; hasła i klucz losowe na jeden przebieg
+      - name: Konfiguracja
+        run: |
+          cp .env.example .env
+          sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" .env
+          sed -i "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')|" .env
+          sed -i "s|^DEV_ADMIN_PASSWORD=.*|DEV_ADMIN_PASSWORD=e2e-$(openssl rand -hex 12)|" .env
+          sed -i "s|^SPRING_PROFILES_ACTIVE=.*|SPRING_PROFILES_ACTIVE=dev|" .env
+
+      - name: Uruchomienie systemu
+        run: |
+          docker compose --profile app up -d --build
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8081/api/auth/refresh || true)
+            [ "$code" = "401" ] && exit 0
+            sleep 3
+          done
+          docker compose --profile app logs api
+          exit 1
+
+      - name: Przeglądarka
+        run: npx playwright install --with-deps chromium
+
+      - name: Testy
+        run: npm run e2e
+
+      # skan bezpieczeństwa działającego systemu (pasywny); znane, wyjaśnione ostrzeżenia w .zap/rules.tsv
+      - name: Skan OWASP ZAP (baseline)
+        run: |
+          mkdir -p zap && chmod 777 zap && cp .zap/rules.tsv zap/
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8081 -c rules.tsv -r zap.html
+
+      - name: Raport ZAP
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-report
+          path: zap/zap.html
+
+      - name: Raport Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
 
   secrets:
     name: Skan sekretów

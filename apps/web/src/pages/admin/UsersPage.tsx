@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api/client';
 import type { AdminUser, Faculty, Role } from '@tokstudiow/shared/api/types';
-import { useAuth } from '../../auth/AuthContext';
+import { useAuth } from '../../auth/useAuth';
 import { PageHeader } from '../../components/PageHeader';
 import { ResetPasswordDialog } from '../../components/ResetPasswordDialog';
 import { Panel } from '../../components/Panel';

@@ -4,6 +4,7 @@ import { loginEmail } from '@tokstudiow/shared/lib/login';
 import { useAuth } from '../auth/AuthContext';
 import { lastLogin } from '../auth/lastLogin';
 import { Button } from '../components/Button';
+import { ServerSettingsTitle } from '../components/ServerAddressSheet';
 import { common } from '../theme';
 
 export function LoginScreen() {
@@ -45,7 +46,7 @@ export function LoginScreen() {
     return (
         <KeyboardAvoidingView style={common.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             <View style={styles.form}>
-                <Text style={common.title}>tokStudiow</Text>
+                <ServerSettingsTitle text="tokStudiow" onSaved={() => setError(null)} />
                 <Text style={common.muted}>Zaloguj się kontem uczelnianym.</Text>
                 {error && (
                     <Text style={common.error} accessibilityRole="alert">

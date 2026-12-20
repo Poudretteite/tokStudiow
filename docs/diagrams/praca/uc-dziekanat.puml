@@ -1,0 +1,26 @@
+@startuml
+!include _styl.iuml
+left to right direction
+actor "Dziekanat" as dean
+actor "Administrator" as admin
+rectangle "tokStudiow" {
+  usecase "Zarządzaj kierunkami\ni przedmiotami" as UC_struct
+  usecase "Importuj studentów\n(CSV, wklejka z Excela)" as UC_import
+  usecase "Twórz grupy\ni zapisuj studentów" as UC_groups
+  usecase "Układaj plan zajęć\n(kolizje, wolne sale)" as UC_sched
+  usecase "Koryguj oceny\npo terminie" as UC_deanfix
+  usecase "Opublikuj ogłoszenie\n(kierunek, wydział)" as UC_dpost
+  usecase "Zarządzaj kontami,\nresetuj hasła" as UC_users
+  usecase "Konfiguruj wydziały,\nsemestry i sale" as UC_conf
+  usecase "Przeglądaj dziennik\nzdarzeń" as UC_audit
+}
+dean --> UC_struct
+dean --> UC_import
+dean --> UC_groups
+dean --> UC_sched
+dean --> UC_deanfix
+dean --> UC_dpost
+admin --> UC_users
+admin --> UC_conf
+admin --> UC_audit
+@enduml

@@ -1,0 +1,98 @@
+@startuml
+' Wygenerowane ze schematu bazy (migracje Flyway). Render: docs/diagrams/README.md
+skinparam dpi 200
+skinparam linetype polyline
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam roundCorner 4
+skinparam class {
+  BackgroundColor White
+  BorderColor #1f3a5f
+  ArrowColor #1f3a5f
+}
+skinparam package {
+  BorderColor #8a9bb0
+  FontStyle bold
+}
+hide circle
+hide methods
+hide stereotypes
+title Model danych – przegląd tabel i powiązań
+hide members
+package "Struktura uczelni" {
+  entity faculties
+  entity fields_of_study
+  entity courses
+  entity course_components
+  entity academic_terms
+  entity rooms
+}
+package "Konta i bezpieczeństwo" {
+  entity users
+  entity student_profiles
+  entity lecturer_profiles
+  entity dean_office_profiles
+  entity refresh_tokens
+  entity login_throttle
+  entity push_devices
+  entity audit_log
+}
+package "Zajęcia i plan" {
+  entity studies
+  entity class_groups
+  entity group_enrollments
+  entity schedule_entries
+  entity class_sessions
+  entity attendance
+  entity announcements
+}
+package "Oceny" {
+  entity grading_scales
+  entity grade_values
+  entity assessment_items
+  entity partial_grades
+  entity final_grades
+}
+announcements }o--|| users
+announcements }o--|| class_groups
+announcements }o--|| faculties
+announcements }o--|| fields_of_study
+assessment_items }o--|| class_groups
+assessment_items }o--|| grading_scales
+attendance }o--|| class_sessions
+attendance }o--|| group_enrollments
+attendance }o--|| users
+audit_log }o--|| users
+class_groups }o--|| academic_terms
+class_groups }o--|| course_components
+class_groups }o--|| lecturer_profiles
+class_sessions }o--|| class_groups
+class_sessions }o--|| rooms
+class_sessions }o--|| schedule_entries
+course_components }o--|| courses
+course_components }o--|| grading_scales
+courses }o--|| fields_of_study
+dean_office_profiles }o--|| faculties
+dean_office_profiles }o--|| users
+fields_of_study }o--|| faculties
+final_grades }o--|| users
+final_grades }o--|| grade_values
+final_grades }o--|| group_enrollments
+grade_values }o--|| grading_scales
+group_enrollments }o--|| class_groups
+group_enrollments }o--|| studies
+lecturer_profiles }o--|| faculties
+lecturer_profiles }o--|| users
+partial_grades }o--|| assessment_items
+partial_grades }o--|| grade_values
+partial_grades }o--|| group_enrollments
+partial_grades }o--|| users
+push_devices }o--|| users
+refresh_tokens }o--|| users
+schedule_entries }o--|| class_groups
+schedule_entries }o--|| rooms
+student_profiles }o--|| users
+studies }o--|| fields_of_study
+studies }o--|| student_profiles
+@enduml

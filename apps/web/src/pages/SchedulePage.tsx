@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '../api/client';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import type { Schedule } from '@tokstudiow/shared/api/types';
 import { PageHeader } from '../components/PageHeader';
 import { Panel } from '../components/Panel';

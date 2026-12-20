@@ -1,0 +1,19 @@
+@startuml
+!include _styl.iuml
+left to right direction
+actor "Prowadzący" as lecturer
+rectangle "tokStudiow" {
+  usecase "Prowadź dziennik\nocen cząstkowych\n(kolumna, wklejenie, import)" as UC_partial
+  usecase "Popraw ocenę\nw terminie korekt" as UC_fix
+  usecase "Zatwierdź oceny\nkońcowe grupy" as UC_final
+  usecase "Sprawdź obecność" as UC_att
+  usecase "Przeglądaj swój\nplan zajęć" as UC_lplan
+  usecase "Opublikuj ogłoszenie\ndo swoich grup" as UC_post
+}
+lecturer --> UC_partial
+lecturer --> UC_final
+lecturer --> UC_att
+lecturer --> UC_lplan
+lecturer --> UC_post
+UC_fix .> UC_partial : <<extend>>
+@enduml

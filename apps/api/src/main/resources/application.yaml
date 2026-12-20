@@ -34,3 +34,22 @@ app:
     refresh-token-ttl: 14d
     # ponowienie odświeżenia starym tokenem w tym czasie to nie kradzież (np. odpowiedź zgubiona przez słaby zasięg)
     refresh-reuse-grace: 30s
+
+# Dokumentacja API: domyślnie wyłączona (produkcja nie zdradza listy adresów), w profilu dev
+# pod /swagger-ui.html i /v3/api-docs. Plik openapi.json do pracy: ./gradlew test, build/openapi.json.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    persist-authorization: true

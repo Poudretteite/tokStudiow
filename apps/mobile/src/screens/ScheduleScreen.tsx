@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { Schedule } from '@tokstudiow/shared/api/types';
 import { formatDate } from '@tokstudiow/shared/i18n/format';
@@ -20,6 +20,7 @@ import {
 import { session } from '../api';
 import { Button } from '../components/Button';
 import { loadErrorMessage } from '../components/QueryState';
+import { StaleNote } from '../components/StaleNote';
 import { colors, common } from '../theme';
 
 /** Data dnia tygodnia jako „23.11” (poniedziałek tygodnia + przesunięcie). */
@@ -43,7 +44,7 @@ export function ScheduleScreen() {
     if (schedule.isPending) {
         return <Text style={[common.muted, styles.padded]}>Wczytywanie planu…</Text>;
     }
-    if (schedule.isError) {
+    if (schedule.data === undefined) {
         return (
             <View style={[styles.padded, { gap: 12 }]}>
                 <Text style={common.error} accessibilityRole="alert">
@@ -74,6 +75,7 @@ export function ScheduleScreen() {
             contentContainerStyle={styles.content}
             refreshControl={<RefreshControl refreshing={schedule.isRefetching} onRefresh={() => void schedule.refetch()} />}
         >
+            <StaleNote queries={[schedule]} />
             <Text style={styles.week}>
                 Tydzień {week} ({weekLetter(week)}), od {formatDate(monday)}
             </Text>
@@ -119,24 +121,24 @@ export function ScheduleScreen() {
 function ClassCard({ item }: { item: PlanItem }) {
     const struck = item.cancelled ? styles.struck : null;
     return (
-        <Link href={{ pathname: '/groups/[groupId]', params: { groupId: item.groupId } }} asChild>
-            <Pressable
-                style={({ pressed }) => [styles.card, item.cancelled && styles.cancelledCard, pressed && styles.pressed]}
-                accessibilityRole="button"
-                accessibilityHint="Otwiera oceny i obecności"
-                accessibilityLabel={`${item.cancelled ? 'Odwołane: ' : ''}${item.courseName}, ${groupLabel(item)}, ${timeRange(item)}, ${item.roomLabel}`}
-            >
-                <Text style={[styles.time, struck]}>{timeRange(item)}</Text>
-                {item.cancelled && <Text style={styles.cancelled}>Odwołane</Text>}
-                <Text style={[styles.course, struck]}>{item.courseName}</Text>
-                {item.extra && <Text style={common.muted}>poza stałym planem</Text>}
-                <Text style={common.muted}>
-                    {groupLabel(item)}, {item.roomLabel}
-                </Text>
-                {item.frequency !== 'WEEKLY' && <Text style={common.muted}>{frequencyText(item)}</Text>}
-                <Text style={common.muted}>{item.lecturerName}</Text>
-            </Pressable>
-        </Link>
+        // Pressable z router.push, nie <Link asChild>: Link gubi styl podany jako funkcja
+        <Pressable
+            onPress={() => router.push({ pathname: '/groups/[groupId]', params: { groupId: item.groupId } })}
+            style={({ pressed }) => [styles.card, item.cancelled && styles.cancelledCard, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityHint="Otwiera oceny i obecności"
+            accessibilityLabel={`${item.cancelled ? 'Odwołane: ' : ''}${item.courseName}, ${groupLabel(item)}, ${timeRange(item)}, ${item.roomLabel}`}
+        >
+            <Text style={[styles.time, struck]}>{timeRange(item)}</Text>
+            {item.cancelled && <Text style={styles.cancelled}>Odwołane</Text>}
+            <Text style={[styles.course, struck]}>{item.courseName}</Text>
+            {item.extra && <Text style={common.muted}>poza stałym planem</Text>}
+            <Text style={common.muted}>
+                {groupLabel(item)}, {item.roomLabel}
+            </Text>
+            {item.frequency !== 'WEEKLY' && <Text style={common.muted}>{frequencyText(item)}</Text>}
+            <Text style={common.muted}>{item.lecturerName}</Text>
+        </Pressable>
     );
 }
 

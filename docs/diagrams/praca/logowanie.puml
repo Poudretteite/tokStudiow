@@ -1,0 +1,23 @@
+@startuml
+!include _styl.iuml
+skinparam sequenceMessageAlign center
+autonumber
+actor "Użytkownik" as U
+participant "Aplikacja" as C
+participant "API" as A
+database "Baza" as D
+U -> C : login i hasło
+C -> A : POST /api/auth/login
+A -> D : limit prób\n(konto, adres IP)
+A -> D : konto,\nhash BCrypt
+alt dane poprawne
+  A -> D : refresh token\n(skrót SHA-256)
+  A --> C : JWT (15 min)\n+ refresh token
+else hasło startowe
+  A --> C : token tylko\ndo zmiany hasła
+  C -> U : zmiana hasła
+else dane błędne
+  A -> D : licznik prób
+  A --> C : 401
+end
+@enduml

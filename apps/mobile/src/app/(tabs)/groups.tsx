@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQuery } from '@tanstack/react-query';
@@ -24,24 +24,24 @@ export default function GroupsTab() {
                         <Text style={common.muted}>Nie jesteś zapisany do żadnych zajęć. Zapisy prowadzi dziekanat.</Text>
                     }
                     renderItem={({ item: g }) => (
-                        <Link href={{ pathname: '/groups/[groupId]', params: { groupId: g.id } }} asChild>
-                            <Pressable
-                                style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-                                accessibilityRole="button"
-                                accessibilityLabel={`${g.courseName}, ${COMPONENT_LABELS[g.componentType].toLowerCase()}, grupa ${g.groupNumber}`}
-                            >
-                                <View style={{ flex: 1, gap: 2 }}>
-                                    <Text style={styles.course}>{g.courseName}</Text>
-                                    <Text style={common.muted}>
-                                        {COMPONENT_LABELS[g.componentType]}, grupa {g.groupNumber}
-                                    </Text>
-                                    <Text style={common.muted}>
-                                        {g.lecturerFirstName} {g.lecturerLastName} · {g.academicTermName}
-                                    </Text>
-                                </View>
-                                <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-                            </Pressable>
-                        </Link>
+                        // Pressable z router.push, nie <Link asChild>: Link gubi styl podany jako funkcja (karta traciła tło i układ w wierszu)
+                        <Pressable
+                            onPress={() => router.push({ pathname: '/groups/[groupId]', params: { groupId: g.id } })}
+                            style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${g.courseName}, ${COMPONENT_LABELS[g.componentType].toLowerCase()}, grupa ${g.groupNumber}`}
+                        >
+                            <View style={{ flex: 1, gap: 2 }}>
+                                <Text style={styles.course}>{g.courseName}</Text>
+                                <Text style={common.muted}>
+                                    {COMPONENT_LABELS[g.componentType]}, grupa {g.groupNumber}
+                                </Text>
+                                <Text style={common.muted}>
+                                    {g.lecturerFirstName} {g.lecturerLastName} · {g.academicTermName}
+                                </Text>
+                            </View>
+                            <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+                        </Pressable>
                     )}
                 />
             )}

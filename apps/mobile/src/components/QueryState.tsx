@@ -5,6 +5,7 @@ import { ERROR_MESSAGES } from '@tokstudiow/shared/i18n/errors';
 import { OfflineError } from '../api/session';
 import { colors, common } from '../theme';
 import { Button } from './Button';
+import { StaleNote } from './StaleNote';
 
 /** Komunikat błędu: brak sieci, znany kod z API albo ogólny opis (domyślnie – dla odczytu danych). */
 export function loadErrorMessage(error: unknown, fallback = 'Nie udało się wczytać danych. Spróbuj ponownie.'): string {
@@ -21,12 +22,25 @@ export function loadErrorMessage(error: unknown, fallback = 'Nie udało się wcz
 }
 
 interface Props<T> {
-    query: { isPending: boolean; error: Error | null; data: T | undefined; refetch: () => unknown };
+    query: { isPending: boolean; error: Error | null; data: T | undefined; dataUpdatedAt: number; refetch: () => unknown };
     children: (data: T) => ReactNode;
+    /** notka o danych z ostatniego połączenia; false, gdy ekran pokazuje jedną wspólną */
+    staleNote?: boolean;
 }
 
-/** Ładowanie i błąd zapytania w jednym miejscu; treść dostaje gotowe dane. */
-export function QueryState<T>({ query, children }: Props<T>) {
+/**
+ * Ładowanie i błąd zapytania w jednym miejscu; treść dostaje gotowe dane. Gdy odświeżenie się nie
+ * udało (np. brak internetu), a są dane z ostatniego połączenia – pokazuje je z notką, z kiedy są.
+ */
+export function QueryState<T>({ query, children, staleNote = true }: Props<T>) {
+    if (query.data !== undefined) {
+        return (
+            <>
+                {staleNote && <StaleNote queries={[query]} />}
+                {children(query.data)}
+            </>
+        );
+    }
     if (query.isPending) {
         return (
             <View style={{ padding: 24, alignItems: 'center' }}>
@@ -34,7 +48,7 @@ export function QueryState<T>({ query, children }: Props<T>) {
             </View>
         );
     }
-    if (query.error || query.data === undefined) {
+    if (query.error) {
         return (
             <View style={{ padding: 16, gap: 12 }}>
                 <Text style={common.error} accessibilityRole="alert">
@@ -44,5 +58,5 @@ export function QueryState<T>({ query, children }: Props<T>) {
             </View>
         );
     }
-    return <>{children(query.data)}</>;
+    return null;
 }

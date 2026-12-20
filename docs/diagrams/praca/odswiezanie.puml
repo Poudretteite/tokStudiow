@@ -1,0 +1,22 @@
+@startuml
+!include _styl.iuml
+skinparam sequenceMessageAlign center
+autonumber
+participant "Aplikacja" as C
+participant "API" as A
+database "Baza" as D
+== Zwykła praca ==
+C -> A : żądanie\n+ Bearer JWT
+A -> A : podpis, rola,\nwłasność obiektu
+A --> C : dane
+== Token wygasł ==
+C -> A : POST /api/auth/refresh
+A -> D : czy token\naktywny?
+alt aktywny
+  A -> D : unieważnij stary,\nzapisz nowy (rotacja)
+  A --> C : nowy JWT\n+ refresh token
+else użyty ponownie\n(kradzież)
+  A -> D : unieważnij całą\nrodzinę sesji
+  A --> C : 401
+end
+@enduml

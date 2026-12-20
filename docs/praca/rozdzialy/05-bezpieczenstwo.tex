@@ -1,0 +1,109 @@
+\chapter{Bezpieczeństwo systemu}
+\label{rozdz:bezpieczenstwo}
+
+System przetwarza dane osobowe studentów i wyniki ich nauki, dlatego bezpieczeństwo uwzględniono od początku
+projektu, a nie jako dodatek. Zabezpieczenia oparto na zaleceniach OWASP Top~10~\cite{owasptop10} oraz
+wytycznych NIST SP 800-63B~\cite{nist80063b} dotyczących uwierzytelniania. Rysunek~\ref{fig:logowanie}
+przedstawia przebieg logowania, a rysunek~\ref{fig:odswiezanie} – obsługę żądań i odświeżanie sesji
+z wykryciem ponownego użycia refresh tokenu.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=15cm]{logowanie.png}
+  \caption{Logowanie}
+  \label{fig:logowanie}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=12.9cm]{odswiezanie.png}
+  \caption{Obsługa żądań i odświeżanie sesji}
+  \label{fig:odswiezanie}
+\end{figure}
+
+\section{Uwierzytelnianie i sesja}
+
+Po poprawnym logowaniu serwer wydaje dwa tokeny:
+\begin{itemize}
+  \item \textbf{access token} – token JWT~\cite{rfc7519} podpisany algorytmem HS256, ważny 15 minut, zawierający
+    identyfikator i rolę użytkownika. Klient przechowuje go wyłącznie w pamięci, więc nie jest dostępny dla
+    skryptów odczytujących \kod{localStorage}. Serwer przy weryfikacji wymaga konkretnego algorytmu i wystawcy tokenu.
+  \item \textbf{refresh token} – losowa wartość (256 bitów), z której w bazie zapisywany jest tylko skrót
+    SHA-256. W przeglądarce przechowuje go ciasteczko \kod{HttpOnly}, \kod{Secure}, \kod{SameSite=Strict}
+    ograniczone do ścieżki \kod{/api/auth}; w aplikacji mobilnej – systemowy Keychain lub Keystore.
+\end{itemize}
+
+Każde odświeżenie sesji unieważnia użyty refresh token i wydaje nowy (\emph{rotacja}). Tokeny jednej sesji
+tworzą \emph{rodzinę}: ponowne użycie już wymienionego tokenu oznacza, że mógł on zostać przechwycony, dlatego
+cała rodzina jest unieważniana i obie strony – atakujący i właściciel – muszą zalogować się ponownie. Aby nie
+wylogowywać użytkownika, gdy dwie karty przeglądarki odświeżają sesję w tym samym momencie, przez 30 sekund
+po rotacji poprzedni token zwraca ten sam wynik. Odświeżenia tej samej rodziny są szeregowane blokadą doradczą
+bazy, a ich poprawność przy równoczesnych żądaniach sprawdzają testy współbieżne.
+
+Zmiana lub reset hasła, dezaktywacja konta oraz wylogowanie unieważniają wszystkie sesje użytkownika.
+
+\section{Hasła i ochrona przed odgadywaniem}
+
+Hasła są przechowywane jako skróty BCrypt o koszcie 12. Zasady hasła wybieranego przez użytkownika są zgodne
+z NIST SP 800-63B: liczy się długość (co najmniej 12 znaków) i to, czy hasła nie da się łatwo odgadnąć, a nie
+wymóg cyfr czy znaków specjalnych. Odrzucane są hasła zbudowane z typowych fragmentów słownikowych, nazwy
+systemu, loginu użytkownika oraz hasła o zbyt małej liczbie różnych znaków. Górny limit 72 bajtów wynika
+z algorytmu BCrypt, który pomija dalsze znaki. Te same zasady sprawdza na bieżąco formularz w przeglądarce
+i w aplikacji mobilnej.
+
+Konta tworzone przez dziekanat (import studentów) i reset hasła nadają losowe hasło startowe; do czasu jego
+zmiany użytkownik ma dostęp wyłącznie do adresów logowania i zmiany hasła.
+
+Próby odgadnięcia hasła ograniczają dwa liczniki przechowywane w bazie: dla konta (5 nieudanych prób
+w ciągu 15 minut) i dla adresu IP (50 prób, co utrudnia sprawdzanie jednego hasła na wielu kontach). Odpowiedź
+na błędny login i błędne hasło jest identyczna, a mechanizm uwierzytelniania Spring Security dla nieistniejącego
+konta i tak wykonuje porównanie skrótu, aby czas odpowiedzi nie zdradzał, które loginy istnieją.
+
+\section{Autoryzacja i kontrola dostępu do obiektów}
+
+Uprawnienia sprawdzane są na dwóch poziomach. Pierwszy to role: adresy \kod{/api/admin/**},
+\kod{/api/dean-office/**} i \kod{/api/lecturer/**} są dostępne tylko dla odpowiedniej roli. Pozostałe adresy wymagają
+zalogowania i zmienionego hasła startowego, a metody kontrolerów dodatkowo deklarują wymaganą rolę
+(\kod{@PreAuthorize}); bez uwierzytelnienia dostępne jest tylko logowanie, odświeżenie sesji i wylogowanie.
+
+Drugi poziom to własność obiektów, czyli ochrona przed podatnością IDOR (\emph{Insecure Direct Object
+Reference}). Prowadzący widzi tylko swoje grupy, student tylko swoje zapisy, a pracownik dziekanatu tylko
+dane swojego wydziału. Zapytanie o cudzy obiekt zwraca odpowiedź 404, a nie 403 – nie potwierdza ono nawet,
+że obiekt o danym identyfikatorze istnieje. Testy integracyjne sprawdzają tę regułę dla każdej roli.
+
+\section{Ochrona warstwy przeglądarki}
+
+Serwer nginx dodaje do odpowiedzi nagłówki bezpieczeństwa:
+\begin{itemize}
+  \item \kod{Content-Security-Policy} – skrypty, style, obrazy i połączenia tylko z własnego źródła, bez
+    \kod{unsafe-inline} dla skryptów i bez \kod{eval} (wyjątek \kod{unsafe-inline} dotyczy tylko atrybutów
+    \kod{style}, których używają komponenty do pozycjonowania); zakaz osadzania strony w ramkach;
+  \item \kod{Strict-Transport-Security} – wymuszenie HTTPS;
+  \item \kod{X-Content-Type-Options}, \kod{Referrer-Policy}, \kod{Permissions-Policy};
+  \item \kod{Cross-Origin-Opener-Policy}, \kod{Cross-Origin-Embedder-Policy}
+    i \kod{Cross-Origin-Resource-Policy} – izolacja strony od innych źródeł.
+\end{itemize}
+
+Ciasteczko \kod{SameSite=Strict} wraz z wymaganiem tokenu w nagłówku \kod{Authorization} chroni przed atakami
+CSRF. React domyślnie zabezpiecza wyświetlany tekst przed wstrzyknięciem HTML (XSS), a treść ogłoszeń jest
+wyświetlana jako zwykły tekst.
+
+\section{Rozliczalność}
+
+Dziennik zdarzeń zapisuje każdą zmianę danych: zakładanie i zmiany kont, resety i zmiany haseł, zmiany
+struktury uczelni, operacje na ocenach i obecnościach, zapisy do grup, zmiany w planie i ogłoszenia – razem
+z autorem, czasem oraz stanem obiektu przed i po zmianie. Tabela dziennika jest
+przeznaczona tylko do dopisywania: wyzwalacze PostgreSQL odrzucają każdą operację \kod{UPDATE},
+\kod{DELETE} i \kod{TRUNCATE}, więc wpisu nie może usunąć ani aplikacja, ani osoba z dostępem do bazy
+przez tego samego użytkownika.
+
+\section{Infrastruktura i zależności}
+
+Kontenery aplikacji działają bez uprawnień administratora, a API nie ma portu dostępnego z zewnątrz. Sekrety
+(hasło bazy, klucz podpisu JWT) są przekazywane przez zmienne środowiskowe; aplikacja nie uruchomi się
+z kluczem JWT krótszym niż 256 bitów. Dokumentacja API (Swagger UI) jest domyślnie wyłączona i dostępna tylko
+w trybie deweloperskim.
+
+W procesie ciągłej integracji uruchamiane są: skan sekretów w historii repozytorium (gitleaks), audyt
+zależności npm oraz skan dynamiczny OWASP ZAP opisany w kolejnym
+rozdziale. Błędy serwera zwracają klientowi wyłącznie ogólny komunikat i kod, bez śladu stosu.

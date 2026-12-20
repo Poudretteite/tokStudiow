@@ -1,0 +1,53 @@
+@startuml
+' Architektura i wdrożenie (docker compose --profile app). Render: docs/diagrams/README.md
+skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam roundCorner 4
+skinparam node {
+  BackgroundColor #f4f6f9
+  BorderColor #1f3a5f
+}
+skinparam ArrowColor #1f3a5f
+title Architektura systemu tokStudiow
+
+actor "Pracownik uczelni\n(prowadzący, dziekanat,\nadministrator)" as staff
+actor "Student" as student
+
+node "Przeglądarka" as browser {
+  component "Aplikacja webowa\nReact 19 + TypeScript (SPA)\ntoken dostępu w pamięci" as spa
+}
+node "Telefon (Android / iOS)" as phone {
+  component "Aplikacja mobilna\nExpo / React Native\nrefresh token w SecureStore" as mobile
+}
+
+node "Serwer (Docker Compose)" as server {
+  node "kontener web" {
+    component "nginx\n– pliki SPA\n– reverse proxy /api\n– nagłówki bezpieczeństwa (CSP, HSTS…)" as nginx
+  }
+  node "kontener api\n(bez publicznego portu)" {
+    component "Spring Boot 4 (Java 21)\nREST API + Spring Security\nJWT, RBAC, audyt" as api
+  }
+  node "kontener db" {
+    database "PostgreSQL 17\nmigracje Flyway\naudit_log tylko do dopisywania" as db
+  }
+}
+
+component "packages/shared\n(typy API, komunikaty błędów,\nlogika ocen i planu)" as shared
+
+staff --> spa
+student --> spa
+student --> mobile
+spa --> nginx : HTTPS\nREST/JSON
+mobile --> nginx : HTTPS\nREST/JSON
+nginx --> api : HTTP (sieć Dockera)
+api --> db : JDBC
+shared ..> spa : import
+shared ..> mobile : import
+
+note right of server
+  Przed nginx w środowisku produkcyjnym
+  stoi terminacja TLS (HTTPS); tylko jej adres
+  (TRUSTED_PROXY) może podać adres IP klienta.
+end note
+@enduml

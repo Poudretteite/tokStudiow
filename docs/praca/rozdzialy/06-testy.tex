@@ -1,0 +1,157 @@
+\chapter{Testy i weryfikacja}
+\label{rozdz:testy}
+
+Poprawność systemu weryfikowano na czterech poziomach: testami jednostkowymi i integracyjnymi backendu,
+testami jednostkowymi kodu klientów, testami end-to-end w przeglądarce oraz dynamicznym skanem bezpieczeństwa.
+Wszystkie są uruchamiane automatycznie w GitHub Actions przy każdym pull requeście; zmiana, która nie przechodzi
+testów, nie może zostać scalona z gałęzią główną.
+
+\section{Testy backendu}
+
+Backend ma 408 testów w 40 klasach. Większość to testy integracyjne, które uruchamiają całą aplikację Spring
+Boot z prawdziwą bazą PostgreSQL w kontenerze (Testcontainers~\cite{testcontainers}) i wysyłają żądania HTTP
+do kontrolerów. Dzięki temu sprawdzana jest cała ścieżka: uwierzytelnienie, autoryzacja, walidacja, logika,
+zapytania SQL, migracje Flyway i format odpowiedzi błędu. Testy z bazą nie korzystają z zastępczej bazy
+w pamięci, ponieważ system używa mechanizmów specyficznych dla PostgreSQL (blokady doradcze, wyzwalacze,
+JSONB).
+
+Testy obejmują w szczególności:
+\begin{itemize}
+  \item \textbf{bezpieczeństwo} – rotację refresh tokenów i wykrywanie ich ponownego użycia, równoczesne
+    odświeżanie sesji, ciasteczko sesji, limity prób logowania (także przy równoczesnych żądaniach), wymuszoną
+    zmianę hasła, zasady hasła, nagłówki bezpieczeństwa oraz dostęp do cudzych obiektów dla każdej roli;
+  \item \textbf{reguły domenowe} – kolizje w planie (sale, prowadzący, studenci, tygodnie A/B i wybrane
+    tygodnie), limity miejsc w grupach i pojemność sal, terminy ocen końcowych, termin korekt, propozycje ocen,
+    import studentów i ocen;
+  \item \textbf{format API} – każdy błąd ma format RFC~9457 z kodem, dokumentacja OpenAPI jest dostępna tylko
+    w trybie deweloperskim, a strona Swagger UI ma inną politykę CSP niż API.
+\end{itemize}
+
+Logikę niezależną od bazy – kalkulator propozycji ocen, zasady hasła, przecinanie się terminów, generator
+adresów i haseł startowych – sprawdzają szybkie testy jednostkowe. Kalkulator propozycji ocen ma osobne grupy
+testów dla średniej ważonej, warunków zal/nzal i przypadków bez propozycji.
+
+\section{Pokrycie kodu}
+
+Pokrycie kodu backendu mierzy JaCoCo~\cite{jacoco}. Raport powstaje po każdym uruchomieniu testów, a jego
+podsumowanie jest dołączane do wyników w GitHub Actions. Z pomiaru wyłączono jedynie pakiet z danymi
+demonstracyjnymi, który nie jest uruchamiany w środowisku produkcyjnym. Tabela~\ref{tab:pokrycie} przedstawia
+wyniki.
+
+\begin{table}[H]
+\centering
+\caption{Pokrycie kodu backendu (JaCoCo)}\label{tab:pokrycie}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Miara & Pokrycie \\
+\midrule
+Instrukcje & 95,9\% \\
+Gałęzie & 85,9\% \\
+Linie & 97,0\% \\
+Metody & 92,9\% \\
+Klasy & 100\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Testy kodu klientów}
+
+Kod klientów testowany jest za pomocą Vitest. Wspólny pakiet ma 71 testów (pokrycie linii 96,5\%) – obejmują
+one logikę planu zajęć, zasady hasła, podział studentów między grupy, wyszukiwanie grup, terminy korekt
+oraz komunikaty błędów, w tym sprawdzenie, że każdy kod błędu z API ma polskie tłumaczenie. Aplikacja webowa
+ma 34 testy, a aplikacja mobilna 16 – m.in. dla modułu sesji (odświeżanie tokenu, równoczesne żądania, brak
+sieci) i informacji o danych offline. Komponenty ekranów webu sprawdzane są głównie testami end-to-end, stąd
+niższe pokrycie samej aplikacji webowej.
+
+Dodatkowo przy każdej zmianie wykonywane są: sprawdzenie typów TypeScript, analiza statyczna oxlint
+(m.in. z regułami hooków Reacta), budowa aplikacji webowej i paczki aplikacji
+mobilnej oraz audyt zależności npm.
+
+\section{Testy end-to-end}
+
+Testy end-to-end napisano w Playwright~\cite{playwright}. Uruchamiają one prawdziwą przeglądarkę Chromium
+na całym systemie w kontenerach Docker (nginx, API, baza z danymi demonstracyjnymi) i sprawdzają scenariusze
+z punktu widzenia użytkownika (tab.~\ref{tab:e2e}). Wszystkie 9 scenariuszy kończy się powodzeniem.
+
+\begin{longtable}{@{}p{3cm}p{11.5cm}@{}}
+\caption{Scenariusze testów end-to-end}\label{tab:e2e}\\
+\toprule
+Obszar & Scenariusz \\
+\midrule
+\endfirsthead
+\toprule
+Obszar & Scenariusz \\
+\midrule
+\endhead
+Logowanie & Logowanie samym loginem prowadzi na stronę główną, wylogowanie na ekran logowania. \\
+ & Błędne dane logowania pokazują komunikat i nie wpuszczają do systemu. \\
+ & Konto z hasłem startowym widzi tylko zmianę hasła. \\
+ & Student nie wejdzie na strony dziekanatu. \\
+Student & Plan zajęć pokazuje zajęcia tygodnia. \\
+ & Indeks pokazuje kierunek, średnią i oceny. \\
+Prowadzący & Przy niezapisanych ocenach system pyta przed wyjściem ze strony, a przełączanie zakładek ich
+  nie gubi. \\
+Dziekanat & W wyszukiwarce grup Enter otwiera jedyny wynik. \\
+Ogłoszenia & Ogłoszenie prowadzącego widzi student, a po usunięciu ogłoszenie znika. \\
+\bottomrule
+\end{longtable}
+
+Scenariusz ogłoszeń korzysta z dwóch niezależnych sesji przeglądarki (prowadzący i student) i po sobie sprząta,
+więc testy można uruchamiać wielokrotnie na tej samej bazie.
+
+\section{Skan bezpieczeństwa OWASP ZAP}
+
+Działający system przeskanowano narzędziem OWASP ZAP~\cite{zap} w trybie \emph{baseline}, który pasywnie
+analizuje odpowiedzi serwera pod kątem typowych problemów: brakujących lub błędnych nagłówków bezpieczeństwa,
+ujawniania informacji, niebezpiecznych ciasteczek czy błędów konfiguracji. Skan sprawdził 68 reguł: 65
+zakończyło się wynikiem pozytywnym, bez żadnego ostrzeżenia ani błędu. Trzy reguły oznaczono jako
+nieistotne z uzasadnieniem zapisanym w repozytorium:
+\begin{itemize}
+  \item \textbf{10027} (komentarze w kodzie) – zgłasza słowo „query” w adresie dokumentacji biblioteki React Router
+    w zminifikowanym kodzie, a nie komentarz aplikacji;
+  \item \textbf{10049} (buforowanie treści) – informacja, a nie podatność; pliki aplikacji mają w nazwie skrót
+    treści i są buforowane celowo, a \kod{index.html} ma nagłówek \texttt{Cache-Control: no-cache};
+  \item \textbf{10109} (nowoczesna aplikacja webowa) – informacja, że strona jest aplikacją jednostronicową.
+\end{itemize}
+
+Skan uruchamiany jest w GitHub Actions razem z testami end-to-end, a pełny raport znajduje się w repozytorium
+(\kod{docs/raporty/zap-baseline.html}).
+
+\section{Czas odpowiedzi}
+
+Czas odpowiedzi API (wymaganie NFR-04) zmierzono w środowisku Docker na komputerze deweloperskim
+(12 rdzeni logicznych), na danych pokazowych odpowiadających fragmentowi uczelni w połowie semestru:
+ok. 90 studentów, 47 grup zajęciowych w trzech semestrach, ok. 800 zapisów do grup, 470 zajęć z niemal
+8 tys. wpisów obecności, ok. 780 ocen cząstkowych i 320 ocen końcowych. Każdy adres wywołano 110 razy z rzędu z tokenem odpowiedniej roli przez serwer nginx;
+pierwsze 10 wywołań pominięto jako rozgrzewkę. Wyniki przedstawia tabela~\ref{tab:czasy}.
+
+\begin{table}[H]
+\centering
+\caption{Czas odpowiedzi API w milisekundach (100 pomiarów)}\label{tab:czasy}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Rola & Adres & Mediana & 95. percentyl & Maks. \\
+\midrule
+Student & \kod{/api/me/schedule} & 11,7 & 12,8 & 15,1 \\
+Student & \kod{/api/me/transcript} & 5,9 & 6,7 & 7,4 \\
+Student & \kod{/api/me/groups} & 4,7 & 6,2 & 12,1 \\
+Prowadzący & \kod{/api/lecturer/groups} & 4,2 & 5,2 & 6,5 \\
+Prowadzący & \kod{…/partial-grades} & 4,2 & 4,7 & 5,4 \\
+Prowadzący & \kod{…/final-grade-proposals} & 6,4 & 7,6 & 9,5 \\
+Dziekanat & \kod{/api/dean-office/studies} & 5,0 & 6,0 & 6,6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Wszystkie czasy są wyraźnie poniżej progu 200~ms. Należy jednak zaznaczyć, że pomiar wykonano przy jednym
+kliencie, bez opóźnień sieci i na danych mniejszych niż dane całej uczelni, więc potwierdza on brak
+kosztownych operacji w obsłudze żądań, a nie wydajność przy pełnym obciążeniu. Test obciążeniowy na
+danych o rozmiarze rzeczywistego wydziału jest jednym z kierunków dalszych prac.
+
+\section{Testy aplikacji mobilnej}
+
+Aplikację mobilną sprawdzano na telefonie z systemem Android – w trakcie rozwoju w aplikacji Expo Go, a na
+koniec jako zainstalowany plik APK zbudowany w kontenerze Docker. Ręcznie zweryfikowano logowanie
+z zapamiętanym loginem, wszystkie zakładki, wymuszoną zmianę hasła, odświeżanie gestem oraz pracę bez
+połączenia: po wyłączeniu sieci aplikacja uruchamia się na zapisanych danych, pokazuje informację o czasie
+ich zapisania, a po przywróceniu połączenia odświeża dane.

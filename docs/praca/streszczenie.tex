@@ -1,0 +1,34 @@
+% Strona 3: schemat streszczenia według wytycznych Kolegium (temat PL, temat EN, streszczenie), 11 pt.
+% Tytuł angielski wymaga akceptacji promotora.
+\begingroup
+\fontsize{11}{13.5}\selectfont\setstretch{1.5}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\textbf{Temat pracy w języku polskim:} Aplikacja do zarządzania tokiem studiów
+
+\textbf{Temat pracy w języku angielskim:} An application for managing the course of studies
+
+\textbf{Streszczenie:}
+
+Przedmiotem pracy jest system \emph{tokStudiow} wspierający podstawowe procesy dydaktyczne uczelni: układanie
+planu zajęć, zapisy studentów do grup, ewidencję obecności, oceny cząstkowe i końcowe, indeks ze średnią oraz
+ogłoszenia. Punktem wyjścia była analiza istniejących rozwiązań (systemy obsługi studiów, moduły klasy ERP,
+platformy e-learningowe), których użytkownicy wskazują na rozbudowaną nawigację i ograniczony dostęp z telefonu.
+
+System zbudowano w architekturze klient–serwer. Backend w języku Java (Spring Boot, PostgreSQL) udostępnia
+interfejs REST i realizuje całą logikę biznesową oraz kontrolę dostępu dla czterech ról: administratora,
+pracownika dziekanatu, prowadzącego i studenta. Aplikacja webowa (React) obsługuje wszystkie role, a aplikacja
+mobilna (Expo, React Native) – studentów, także bez połączenia z internetem. Interfejs zaprojektowano tak, aby
+najczęstsze czynności, np. wpisanie ocen całej grupy czy sprawdzenie obecności, wymagały jak najmniejszej
+liczby kroków. Spójność danych przy równoczesnej pracy wielu osób zapewniają transakcje i blokady w bazie danych,
+a bezpieczeństwo – krótkotrwałe tokeny JWT z rotacją tokenów odświeżania, ochrona przed odgadywaniem haseł,
+kontrola dostępu do pojedynczych obiektów i niezmienialny dziennik zdarzeń.
+
+Poprawność systemu potwierdzają testy jednostkowe i integracyjne na prawdziwej bazie danych, testy
+end-to-end w przeglądarce, skan bezpieczeństwa OWASP ZAP oraz pomiary czasu odpowiedzi API na zbiorze danych
+pokazowych. Wynikiem pracy jest działający prototyp uruchamiany w kontenerach Docker wraz z plikiem
+instalacyjnym aplikacji na system Android.
+
+\endgroup
+\clearpage
