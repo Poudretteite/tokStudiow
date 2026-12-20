@@ -1,8 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useParams } from 'react-router';
 import { api } from '../../api/client';
-import type { ClassGroup, Course, FinalAttempt, FinalGrade, GradingScale, RosterEntry, StudyRecord } from '@tokstudiow/shared/api/types';
+import type {
+    ClassGroup,
+    Course,
+    FacultyGroup,
+    FinalAttempt,
+    FinalGrade,
+    GradingScale,
+    RosterEntry,
+    StudyRecord,
+} from '@tokstudiow/shared/api/types';
 import { PageHeader } from '../../components/PageHeader';
 import { Panel } from '../../components/Panel';
 import { QueryState } from '../../components/QueryState';
@@ -17,6 +26,7 @@ import { formatInstant } from '@tokstudiow/shared/i18n/format';
 import { gradeHint, parseGrade } from '@tokstudiow/shared/i18n/grades';
 import { ATTEMPT_LABELS, COMPONENT_LABELS } from '@tokstudiow/shared/i18n/labels';
 import { sessionSummary } from '@tokstudiow/shared/lib/corrections';
+import { splitEvenly } from '@tokstudiow/shared/lib/split';
 import { DeanPartialGrades } from './DeanPartialGrades';
 import { DeanSchedule } from './DeanSchedule';
 import { GroupActions, UnenrollDialog } from './GroupActions';
@@ -157,7 +167,8 @@ function Students({ group }: { group: ClassGroup }) {
 
 /**
  * Zapis wielu osób naraz: lista od razu zawężona do aktywnych studentów kierunku
- * z właściwego semestru, „zaznacz wszystkich” i jeden przycisk zapisu.
+ * z właściwego semestru, „zaznacz wszystkich” i jeden przycisk zapisu. Gdy te same zajęcia mają
+ * kilka grup, zaznaczonych można jednym przyciskiem rozdzielić po równo między wszystkie.
  */
 function EnrollPanel({
     group,
@@ -171,12 +182,33 @@ function EnrollPanel({
     roster: RosterEntry[];
 }) {
     const queryClient = useQueryClient();
+    const termGroups = useQuery({
+        queryKey: ['dean', 'groups', group.academicTermId],
+        queryFn: () =>
+            api<FacultyGroup[]>(`/api/dean-office/groups?academicTermId=${encodeURIComponent(group.academicTermId)}`),
+    });
     const [search, setSearch] = useState('');
     const [onlySemester, setOnlySemester] = useState(true);
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [notice, setNotice] = useState<string | null>(null);
 
-    const enrolled = new Set(roster.map((r) => r.studyId));
+    // grupy tych samych zajęć w semestrze (ta też), po numerach
+    const siblings = (termGroups.data ?? [])
+        .filter((g) => g.group.courseId === group.courseId && g.group.componentType === group.componentType)
+        .sort((a, b) => a.group.groupNumber - b.group.groupNumber);
+    // zapisani do innych grup tych zajęć – student może być tylko w jednej, więc nie są kandydatami
+    const siblingRosters = useQueries({
+        queries: siblings
+            .filter((g) => g.group.id !== group.id)
+            .map((g) => ({
+                queryKey: ['groups', encodeURIComponent(g.group.id), 'students'],
+                queryFn: () => api<RosterEntry[]>(`/api/groups/${encodeURIComponent(g.group.id)}/students`),
+            })),
+    });
+    const enrolled = new Set([
+        ...roster.map((r) => r.studyId),
+        ...siblingRosters.flatMap((q) => q.data ?? []).map((r) => r.studyId),
+    ]);
     const phrase = search.trim().toLowerCase();
     const candidates = studies.filter(
         (s) =>
@@ -239,6 +271,47 @@ function EnrollPanel({
 
     const tooMany = free !== null && selected.size > free;
 
+    // kolejność alfabetyczna – grupy dostają kolejne bloki nazwisk
+    const selectedInOrder = studies
+        .filter((s) => selected.has(s.id))
+        .sort(
+            (a, b) =>
+                a.studentLastName.localeCompare(b.studentLastName, 'pl') ||
+                a.studentFirstName.localeCompare(b.studentFirstName, 'pl'),
+        )
+        .map((s) => s.id);
+    const split =
+        siblings.length > 1 && selected.size > 0
+            ? splitEvenly(
+                  selectedInOrder,
+                  siblings.map((g) => ({
+                      id: g.group.id,
+                      enrolled: g.group.id === group.id ? roster.length : g.enrolledCount,
+                      capacity: g.group.capacity,
+                  })),
+              )
+            : null;
+    const numberOf = (id: string) => siblings.find((g) => g.group.id === id)?.group.groupNumber;
+
+    const enrollSplit = useMutation({
+        mutationFn: () =>
+            api('/api/dean-office/groups/enrollments/split', {
+                method: 'POST',
+                body: JSON.stringify({ parts: split }),
+            }),
+        onSuccess: async () => {
+            const summary = split!.map((p) => `gr. ${numberOf(p.groupId)}: ${p.studyIds.length}`).join(', ');
+            await Promise.all(
+                siblings.map((g) =>
+                    queryClient.invalidateQueries({ queryKey: ['groups', encodeURIComponent(g.group.id), 'students'] }),
+                ),
+            );
+            await queryClient.invalidateQueries({ queryKey: ['dean', 'groups'] });
+            setSelected(new Set());
+            setNotice(`Rozdzielono studentów (${summary}).`);
+        },
+    });
+
     return (
         <form onSubmit={handleSubmit}>
             <Panel title="Zapisz studentów" flush aside={free !== null && <span className="text-sm">Wolne miejsca: {free}</span>}>
@@ -265,7 +338,7 @@ function EnrollPanel({
                 {candidates.length === 0 ? (
                     <p className="p-4 text-muted">
                         Brak studentów do zapisania. Lista obejmuje aktywnych studentów kierunku przedmiotu, którzy nie są
-                        jeszcze w tej grupie.
+                        jeszcze w żadnej grupie tych zajęć.
                     </p>
                 ) : (
                     <Table>
@@ -314,13 +387,37 @@ function EnrollPanel({
                     <Button type="submit" loading={enroll.isPending} disabled={selected.size === 0 || tooMany}>
                         Zapisz wybranych ({selected.size})
                     </Button>
+                    {siblings.length > 1 && (
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            loading={enrollSplit.isPending}
+                            disabled={!split}
+                            onClick={() => {
+                                setNotice(null);
+                                enrollSplit.mutate();
+                            }}
+                        >
+                            Rozdziel po równo między grupy {siblings.map((g) => g.group.groupNumber).join(', ')}
+                        </Button>
+                    )}
                     {tooMany && <span className="text-sm text-red-700">Wybrano więcej osób niż wolnych miejsc.</span>}
+                    {siblings.length > 1 && selected.size > 0 && !split && (
+                        <span className="text-sm text-red-700">W grupach tych zajęć brakuje miejsc dla wszystkich wybranych.</span>
+                    )}
                     {notice && <span className="text-sm text-green-700">{notice}</span>}
                 </div>
-                {enroll.isError && (
+                {(enroll.isError || enrollSplit.isError) && (
                     <div className="px-4 pb-4">
-                        <Alert>{errorMessage(enroll.error)}</Alert>
+                        <Alert>{errorMessage(enroll.error ?? enrollSplit.error)}</Alert>
                     </div>
+                )}
+                {split && (
+                    <p className="px-4 pb-3 text-sm text-muted">
+                        Podział alfabetyczny:{' '}
+                        {split.map((p) => `gr. ${numberOf(p.groupId)} – ${p.studyIds.length}`).join(', ')}
+                        {' '}(liczebności wyrównane z uwzględnieniem już zapisanych).
+                    </p>
                 )}
             </Panel>
         </form>

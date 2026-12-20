@@ -18,6 +18,7 @@ export const ERROR_MESSAGES = {
     DATA_CONFLICT: 'Ktoś zmienił te dane w międzyczasie. Odśwież stronę i spróbuj ponownie.',
     CONCURRENT_MODIFICATION: 'Ktoś zmienił te dane w międzyczasie. Odśwież stronę i spróbuj ponownie.',
     DUPLICATE_STUDENT_IN_REQUEST: 'Każdy student może wystąpić w zapisie tylko raz.',
+    DUPLICATE_GROUP_IN_REQUEST: 'Każda grupa może wystąpić w podziale tylko raz.',
 
     // logowanie i hasła
     INVALID_CREDENTIALS: 'Nieprawidłowy adres e-mail lub hasło.',

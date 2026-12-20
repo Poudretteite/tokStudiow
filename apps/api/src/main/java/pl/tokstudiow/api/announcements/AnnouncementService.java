@@ -1,5 +1,6 @@
 package pl.tokstudiow.api.announcements;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -125,16 +126,35 @@ public class AnnouncementService {
         UUID userId = CurrentUser.id();
         Role role = CurrentUser.role();
         User author = users.findById(userId).orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
+        Announcement announcement = createOne(author, request.title().trim(), request.content().strip(),
+                request.targetType(), request.targetId(), userId, role);
+        return toResponse(announcement, userId, role);
+    }
+
+    /** To samo ogłoszenie do wielu odbiorców; powtórzeni odbiorcy liczą się raz. Wszystko albo nic. */
+    @Transactional
+    public List<AnnouncementResponse> createMany(AnnouncementBatchRequest request) {
+        UUID userId = CurrentUser.id();
+        Role role = CurrentUser.role();
+        User author = users.findById(userId).orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
         String title = request.title().trim();
         String content = request.content().strip();
+        return request.targets().stream()
+                .distinct()
+                .map(t -> createOne(author, title, content, t.targetType(), t.targetId(), userId, role))
+                .map(a -> toResponse(a, userId, role))
+                .toList();
+    }
 
-        Announcement announcement = switch (request.targetType()) {
-            case GROUP -> Announcement.forGroup(author, title, content, groupFor(request.targetId(), userId, role));
-            case FIELD_OF_STUDY -> Announcement.forFieldOfStudy(author, title, content, fieldFor(request.targetId(), role));
-            case FACULTY -> Announcement.forFaculty(author, title, content, facultyFor(request.targetId(), role));
+    private Announcement createOne(User author, String title, String content, TargetType type,
+                                   @Nullable UUID targetId, UUID userId, Role role) {
+        Announcement announcement = switch (type) {
+            case GROUP -> Announcement.forGroup(author, title, content, groupFor(targetId, userId, role));
+            case FIELD_OF_STUDY -> Announcement.forFieldOfStudy(author, title, content, fieldFor(targetId, role));
+            case FACULTY -> Announcement.forFaculty(author, title, content, facultyFor(targetId, role));
             case ALL -> {
                 requireRole(role, Role.ADMIN);
-                if (request.targetId() != null) {
+                if (targetId != null) {
                     throw new BusinessRuleException(ErrorCode.ANNOUNCEMENT_TARGET_NOT_ALLOWED);
                 }
                 yield Announcement.forEveryone(author, title, content);
@@ -142,7 +162,7 @@ public class AnnouncementService {
         };
         announcement = announcements.save(announcement);
         audit.record(AUDIT_ENTITY, announcement.getId(), AuditAction.CREATE, null, snapshot(announcement));
-        return toResponse(announcement, userId, role);
+        return announcement;
     }
 
     @Transactional

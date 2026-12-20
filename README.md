@@ -20,7 +20,9 @@ Aplikacja webowa odwzorowująca uczelniany system zarządzania tokiem studiów, 
 - „Dzisiejsze zajęcia” prowadzącego: obecność jednym kliknięciem (zajęcia z godzinami i salą z planu tworzą się same, wszyscy domyślnie obecni, klawisze O/N/S/U)
 - Oceny całą kolumną: Enter do następnej osoby, „Uzupełnij puste”, wklejenie kolumny z Excela (z numerami albumów – do właściwych osób), import z arkusza
 - Oceny końcowe: propozycje już wpisane, zatwierdzenie całej grupy jednym przyciskiem
-- Dziekanat: zapisy i przypisanie nowych studentów do kierunku dla wielu osób naraz, zmiana semestru lub statusu zaznaczonym
+- Dziekanat: zapisy i przypisanie nowych studentów do kierunku dla wielu osób naraz, zmiana semestru lub statusu zaznaczonym; kilka grup jednym formularzem i równy (alfabetyczny) podział studentów między grupy jednym przyciskiem
+- Jedno ogłoszenie do wielu odbiorców naraz (np. do wszystkich swoich grup)
+- Logowanie samym loginem (domena uczelni dopisuje się sama); w aplikacji mobilnej login jest zapamiętany i wystarczy wpisać hasło
 - Kliknięcie zajęć w planie otwiera grupę; wybrana zakładka jest w adresie; niezapisane oceny i obecności nie giną przy zmianie zakładki, a przed wyjściem ze strony system pyta
 
 ## Bezpieczeństwo

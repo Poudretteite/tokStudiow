@@ -24,6 +24,13 @@ public class ClassGroupController {
         return groupService.create(request);
     }
 
+    @PostMapping("/api/dean-office/groups/batch")
+    @PreAuthorize("hasRole('DEAN_OFFICE')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<ClassGroupResponse> createMany(@Valid @RequestBody CreateClassGroupsRequest request) {
+        return groupService.createMany(request);
+    }
+
     @GetMapping("/api/dean-office/groups")
     @PreAuthorize("hasRole('DEAN_OFFICE')")
     public List<FacultyGroupResponse> listForMyFaculty(@RequestParam UUID academicTermId) {
@@ -62,6 +69,13 @@ public class ClassGroupController {
     public List<RosterEntryResponse> enrollBatch(@PathVariable UUID groupId,
                                                  @Valid @RequestBody BatchEnrollRequest request) {
         return groupService.enrollBatch(groupId, request);
+    }
+
+    @PostMapping("/api/dean-office/groups/enrollments/split")
+    @PreAuthorize("hasRole('DEAN_OFFICE')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<RosterEntryResponse> enrollSplit(@Valid @RequestBody SplitEnrollRequest request) {
+        return groupService.enrollSplit(request);
     }
 
     @PostMapping("/api/dean-office/groups/{groupId}/enrollments")
