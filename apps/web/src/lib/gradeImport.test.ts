@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AssessmentItem, GradingScale, PartialGrade, RosterEntry } from '@tokstudiow/shared/api/types';
-import { checkImport, normalizeName, parseCell, readSheet, type ImportContext } from './gradeImport';
+import { checkImport, normalizeName, parseCell, pasteColumn, readSheet, type ImportContext } from './gradeImport';
 
 const numeric: GradingScale = {
     id: 'num',
@@ -178,5 +178,24 @@ describe('checkImport', () => {
         expect(checkImport(twice, 0, [null, 'k1', 'k1'], context(), { skipSame: true }).mappingError).toMatch(/tylko do jednej/);
         expect(checkImport(twice, 0, [null, null, null], context(), { skipSame: true }).mappingError).toMatch(/co najmniej/);
         expect(checkImport(twice, null, [null, 'k1', null], context(), { skipSame: true }).mappingError).toMatch(/albumów/);
+    });
+});
+
+describe('pasteColumn', () => {
+    it('fills the following students from the field the column was pasted into', () => {
+        expect(pasteColumn('4,5\n3\n', roster, 1)).toEqual({ drafts: { e2: '4,5', e3: '3' }, byAlbum: false, skipped: 0 });
+    });
+
+    it('counts rows that do not fit below the last student', () => {
+        expect(pasteColumn('5\n4\n3', roster, 1)?.skipped).toBe(1);
+    });
+
+    it('matches rows by album number regardless of their order', () => {
+        const text = '1003\tWiśniewska\t5,0\r\n1001\tNowak\t3,5\r\n9999\tObcy\t4\r\n';
+        expect(pasteColumn(text, roster, 0)).toEqual({ drafts: { e3: '5,0', e1: '3,5' }, byAlbum: true, skipped: 1 });
+    });
+
+    it('leaves a single value to the normal paste', () => {
+        expect(pasteColumn('4,5', roster, 0)).toBeNull();
     });
 });

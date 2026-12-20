@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useSearchParams } from 'react-router';
 import { api } from '../../api/client.ts';
 import type { AttendanceStatus, ClassGroup, ClassSession, GroupAttendance, RosterEntry } from '@tokstudiow/shared/api/types';
 import { Panel } from '../../components/Panel.tsx';
@@ -13,6 +14,8 @@ import { errorMessage } from '@tokstudiow/shared/i18n/errors';
 import { formatDate, formatTime } from '@tokstudiow/shared/i18n/format';
 import { ATTENDANCE_LABELS, ATTENDANCE_SHORT } from '@tokstudiow/shared/i18n/labels';
 import { ATTENDANCE_CLASSES } from '../../lib/attendanceClasses';
+import { useUnsavedChanges } from '../../lib/useUnsavedChanges';
+import { LECTURER_SCHEDULE_KEY } from '../../lib/teaching';
 
 const CYCLE: AttendanceStatus[] = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'];
 const BY_KEY: Record<string, AttendanceStatus> = { o: 'PRESENT', n: 'ABSENT', s: 'LATE', u: 'EXCUSED' };
@@ -93,9 +96,42 @@ function AttendanceSheet({ groupId, students, sessions, records, sessionsKey, re
     const [managing, setManaging] = useState<ClassSession | null>(null);
     const cells = useRef<(HTMLButtonElement | null)[]>([]);
     const saveButton = useRef<HTMLButtonElement>(null);
+    const [params, setParams] = useSearchParams();
+    const requestedId = params.get('session');
+    const [openedFromLink, setOpenedFromLink] = useState<string | null>(null);
 
     const statusOf = (sessionId: string, enrollmentId: string) =>
         records.find((r) => r.sessionId === sessionId && r.enrollmentId === enrollmentId)?.status;
+    /** Lista do edycji: dotychczasowe wpisy, a pozostali domyślnie obecni. */
+    const initialDrafts = (sessionId: string) =>
+        Object.fromEntries(
+            students.map((s) => [s.enrollmentId, statusOf(sessionId, s.enrollmentId) ?? ('PRESENT' as AttendanceStatus)]),
+        );
+
+    // ?session=… (np. „Sprawdź obecność” ze strony głównej) – lista tych zajęć otwiera się od razu.
+    // Czekamy, aż zajęcia pojawią się na liście (świeżo utworzone mogą dojść z kolejnym odświeżeniem).
+    const requested = sessions.find((s) => s.id === requestedId);
+    if (requested && requestedId !== openedFromLink && editingId === null) {
+        setOpenedFromLink(requestedId);
+        if (!requested.cancelled && requested.date <= today()) {
+            setDrafts(initialDrafts(requested.id));
+            setEditingId(requested.id);
+        }
+    }
+    useEffect(() => {
+        if (openedFromLink === null) {
+            return;
+        }
+        cells.current[0]?.focus();
+        setParams(
+            (current) => {
+                const next = new URLSearchParams(current);
+                next.delete('session');
+                return next;
+            },
+            { replace: true },
+        );
+    }, [openedFromLink, setParams]);
     const editing = sessions.find((s) => s.id === editingId);
     const summary = CYCLE.filter((status) => status !== 'PRESENT')
         .map((status) => [status, Object.values(drafts).filter((d) => d === status).length] as const)
@@ -118,14 +154,14 @@ function AttendanceSheet({ groupId, students, sessions, records, sessionsKey, re
             setDrafts({});
         },
     });
+    // lista otwarta i różni się od zapisanej (nowe zajęcia: jeszcze w ogóle niezapisane)
+    useUnsavedChanges(
+        editingId !== null && students.some((s) => drafts[s.enrollmentId] !== statusOf(editingId, s.enrollmentId)),
+    );
 
     /** Otwiera listę: dotychczasowe wpisy, a pozostali domyślnie obecni. */
     function startEditing(sessionId: string) {
-        const initial: Record<string, AttendanceStatus> = {};
-        for (const s of students) {
-            initial[s.enrollmentId] = statusOf(sessionId, s.enrollmentId) ?? 'PRESENT';
-        }
-        setDrafts(initial);
+        setDrafts(initialDrafts(sessionId));
         setEditingId(sessionId);
         setNotice(null);
         save.reset();
@@ -180,6 +216,7 @@ function AttendanceSheet({ groupId, students, sessions, records, sessionsKey, re
                 lastSession={sessions.at(-1)}
                 onCreated={async (session) => {
                     await queryClient.invalidateQueries({ queryKey: sessionsKey });
+                    void queryClient.invalidateQueries({ queryKey: LECTURER_SCHEDULE_KEY });
                     if (isFuture(session)) {
                         setNotice(`Zaplanowano zajęcia na ${formatDate(session.date)}.`);
                     } else {
@@ -351,6 +388,7 @@ function AttendanceSheet({ groupId, students, sessions, records, sessionsKey, re
                     onClose={() => setManaging(null)}
                     onDone={async (message) => {
                         await queryClient.invalidateQueries({ queryKey: sessionsKey });
+                        void queryClient.invalidateQueries({ queryKey: LECTURER_SCHEDULE_KEY });
                         setManaging(null);
                         setNotice(message);
                     }}

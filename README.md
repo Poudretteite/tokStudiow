@@ -16,6 +16,13 @@ Aplikacja webowa odwzorowująca uczelniany system zarządzania tokiem studiów, 
 - Ogłoszenia dla grup, kierunków, wydziału i całej uczelni
 - Dziennik audytu wszystkich zmian
 
+## Ergonomia – jak najmniej czynności
+- „Dzisiejsze zajęcia” prowadzącego: obecność jednym kliknięciem (zajęcia z godzinami i salą z planu tworzą się same, wszyscy domyślnie obecni, klawisze O/N/S/U)
+- Oceny całą kolumną: Enter do następnej osoby, „Uzupełnij puste”, wklejenie kolumny z Excela (z numerami albumów – do właściwych osób), import z arkusza
+- Oceny końcowe: propozycje już wpisane, zatwierdzenie całej grupy jednym przyciskiem
+- Dziekanat: zapisy i przypisanie nowych studentów do kierunku dla wielu osób naraz, zmiana semestru lub statusu zaznaczonym
+- Kliknięcie zajęć w planie otwiera grupę; wybrana zakładka jest w adresie; niezapisane oceny i obecności nie giną przy zmianie zakładki, a przed wyjściem ze strony system pyta
+
 ## Bezpieczeństwo
 - Autoryzacja na poziomie obiektów: dostęp do cudzych danych zwraca 404 (ochrona przed IDOR)
 - Token dostępu tylko w pamięci przeglądarki, refresh token w ciasteczku `HttpOnly`, `Secure`, `SameSite=Strict`

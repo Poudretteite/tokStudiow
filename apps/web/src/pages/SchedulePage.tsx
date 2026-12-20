@@ -9,17 +9,26 @@ import { QueryState } from '../components/QueryState';
 import { Timetable } from '../components/Timetable';
 import { Button } from '../components/ui/Button';
 import { formatDate } from '@tokstudiow/shared/i18n/format';
-import { termWeek, todayIso, weekLetter, weekMonday, weekPlan } from '@tokstudiow/shared/lib/schedule';
+import { termWeek, todayIso, weekLetter, weekMonday, weekPlan, type PlanItem } from '@tokstudiow/shared/lib/schedule';
+import { attendanceHref } from '../lib/teaching';
 
 type View = 'week' | 'term';
 
-/** Plan zalogowanego: student widzi też prowadzących, prowadzący – tylko swoje grupy. */
+/** Prowadzący: odbyte zajęcia otwierają od razu ich listę obecności, pozostałe – stronę grupy. */
+const lecturerHref = (e: PlanItem) => (e.sessionId ? attendanceHref(e.groupId, e.sessionId) : `/teaching/${e.groupId}`);
+/** Student: oceny i obecności w grupie. */
+const studentHref = (e: PlanItem) => `/groups/${e.groupId}`;
+
+/**
+ * Plan zalogowanego: student widzi też prowadzących, prowadzący – tylko swoje grupy.
+ * Kliknięcie zajęć prowadzi do grupy.
+ */
 export function MySchedulePage() {
     const { user } = useAuth();
     return user?.role === 'LECTURER' ? (
-        <SchedulePage endpoint="/api/lecturer/schedule" showLecturer={false} />
+        <SchedulePage endpoint="/api/lecturer/schedule" showLecturer={false} hrefOf={lecturerHref} />
     ) : (
-        <SchedulePage endpoint="/api/me/schedule" showLecturer />
+        <SchedulePage endpoint="/api/me/schedule" showLecturer hrefOf={studentHref} />
     );
 }
 
@@ -29,7 +38,15 @@ export function MySchedulePage() {
  * i dodatkowymi),
  * a jednym kliknięciem cały plan semestru.
  */
-export function SchedulePage({ endpoint, showLecturer }: { endpoint: string; showLecturer: boolean }) {
+export function SchedulePage({
+    endpoint,
+    showLecturer,
+    hrefOf,
+}: {
+    endpoint: string;
+    showLecturer: boolean;
+    hrefOf?: (entry: PlanItem) => string;
+}) {
     const schedule = useQuery({ queryKey: ['schedule', endpoint], queryFn: () => api<Schedule>(endpoint) });
     const [view, setView] = useState<View>('week');
     const [weekShift, setWeekShift] = useState(0);
@@ -116,6 +133,7 @@ export function SchedulePage({ endpoint, showLecturer }: { endpoint: string; sho
                                     entries={shown}
                                     showLecturer={showLecturer}
                                     dates={view === 'week' ? dates : undefined}
+                                    hrefOf={hrefOf}
                                 />
                             )}
                         </Panel>

@@ -63,6 +63,13 @@ public class StudyController {
         return studyService.create(request);
     }
 
+    @PostMapping("/api/dean-office/studies/batch")
+    @PreAuthorize("hasRole('DEAN_OFFICE')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<StudyResponse> createMany(@Valid @RequestBody CreateStudiesRequest request) {
+        return studyService.createMany(request);
+    }
+
     @PostMapping("/api/dean-office/studies/{id}/reset-password")
     @PreAuthorize("hasRole('DEAN_OFFICE')")
     public PasswordResetResponse resetPassword(@PathVariable UUID id) {

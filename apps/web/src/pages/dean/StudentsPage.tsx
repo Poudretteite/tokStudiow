@@ -318,7 +318,7 @@ function StudyList({
 
 /**
  * Nowe konta od administratora czekają tu na kierunek. Kierunek, rok i semestr ustawia się raz
- * nad listą, a potem każda osoba to jedno kliknięcie „Przypisz”.
+ * nad listą; potem „zaznacz wszystkich” i jeden przycisk albo „Przypisz” przy pojedynczej osobie.
  */
 function UnassignedPanel({ onAssigned }: { onAssigned: (text: string) => void }) {
     const { user } = useAuth();
@@ -332,32 +332,52 @@ function UnassignedPanel({ onAssigned }: { onAssigned: (text: string) => void })
     const [chosenFieldId, setFieldId] = useState('');
     const [startYear, setStartYear] = useState(String(academicStartYear()));
     const [semester, setSemester] = useState('1');
+    const [selected, setSelected] = useState<Set<string>>(new Set());
     const fieldId = chosenFieldId || fields[0]?.id || '';
 
+    // jedna osoba albo wszystkie zaznaczone – jednym zapisem (wszystko albo nic)
     const assign = useMutation({
-        mutationFn: (student: UnassignedStudent) =>
-            api(`/api/dean-office/studies`, {
+        mutationFn: (chosen: UnassignedStudent[]) =>
+            api('/api/dean-office/studies/batch', {
                 method: 'POST',
                 body: JSON.stringify({
-                    studentId: student.id,
+                    studentIds: chosen.map((s) => s.id),
                     fieldOfStudyId: fieldId,
                     startYear: Number(startYear),
                     currentSemester: Number(semester),
                 }),
             }),
-        onSuccess: async (_, student) => {
+        onSuccess: async (_, chosen) => {
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: UNASSIGNED_KEY }),
                 queryClient.invalidateQueries({ queryKey: STUDIES_KEY }),
             ]);
+            setSelected(new Set());
             const field = fields.find((f) => f.id === fieldId)?.name ?? '';
-            onAssigned(`Przypisano: ${student.firstName} ${student.lastName}, ${field}, semestr ${semester}.`);
+            const who =
+                chosen.length === 1 ? `${chosen[0].firstName} ${chosen[0].lastName}` : `studentów: ${chosen.length}`;
+            onAssigned(`Przypisano ${who}, ${field}, semestr ${semester}.`);
         },
     });
+
+    function toggle(id: string) {
+        setSelected((current) => {
+            const next = new Set(current);
+            if (next.has(id)) {
+                next.delete(id);
+            } else {
+                next.add(id);
+            }
+            return next;
+        });
+    }
 
     if (!students.data || students.data.length === 0) {
         return null;
     }
+    const list = students.data;
+    const chosen = list.filter((s) => selected.has(s.id));
+    const allSelected = chosen.length === list.length;
 
     return (
         <div className="mb-6">
@@ -394,16 +414,36 @@ function UnassignedPanel({ onAssigned }: { onAssigned: (text: string) => void })
                 <Table>
                     <thead>
                     <tr>
+                        <Th className="w-10">
+                            <input
+                                type="checkbox"
+                                aria-label="Zaznacz wszystkich"
+                                checked={allSelected}
+                                onChange={() => setSelected(allSelected ? new Set() : new Set(list.map((s) => s.id)))}
+                                className="accent-navy"
+                            />
+                        </Th>
                         <Th>Student</Th>
                         <Th>Numer albumu</Th>
                         <Th />
                     </tr>
                     </thead>
                     <tbody>
-                    {students.data.map((s) => (
+                    {list.map((s) => (
                         <Tr key={s.id}>
                             <Td>
-                                {s.lastName} {s.firstName}
+                                <input
+                                    type="checkbox"
+                                    id={`unassigned-${s.id}`}
+                                    checked={selected.has(s.id)}
+                                    onChange={() => toggle(s.id)}
+                                    className="accent-navy"
+                                />
+                            </Td>
+                            <Td>
+                                <label htmlFor={`unassigned-${s.id}`} className="cursor-pointer">
+                                    {s.lastName} {s.firstName}
+                                </label>
                             </Td>
                             <Td>{s.albumNumber}</Td>
                             <Td className="text-right">
@@ -411,8 +451,8 @@ function UnassignedPanel({ onAssigned }: { onAssigned: (text: string) => void })
                                     type="button"
                                     className="px-3 py-1 text-sm"
                                     disabled={!fieldId || assign.isPending}
-                                    loading={assign.isPending && assign.variables?.id === s.id}
-                                    onClick={() => assign.mutate(s)}
+                                    loading={assign.isPending && assign.variables?.length === 1 && assign.variables[0].id === s.id}
+                                    onClick={() => assign.mutate([s])}
                                 >
                                     Przypisz
                                 </Button>
@@ -421,6 +461,17 @@ function UnassignedPanel({ onAssigned }: { onAssigned: (text: string) => void })
                     ))}
                     </tbody>
                 </Table>
+                <div className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3">
+                    <Button
+                        type="button"
+                        disabled={!fieldId || chosen.length === 0 || assign.isPending}
+                        loading={assign.isPending && (assign.variables?.length ?? 0) > 1}
+                        onClick={() => assign.mutate(chosen)}
+                    >
+                        Przypisz zaznaczonych ({chosen.length})
+                    </Button>
+                    <span className="text-sm text-muted">Wszyscy zaznaczeni dostaną kierunek, rok i semestr ustawione wyżej.</span>
+                </div>
                 {assign.isError && (
                     <div className="p-4">
                         <Alert>{errorMessage(assign.error)}</Alert>

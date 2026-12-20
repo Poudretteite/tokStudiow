@@ -1,4 +1,4 @@
-import type { ScheduleConflict, ScheduleEntry, ScheduleSession, WeekFrequency } from '../api/types';
+import type { Schedule, ScheduleConflict, ScheduleEntry, ScheduleSession, WeekFrequency } from '../api/types';
 import { COMPONENT_LABELS } from '../i18n/labels';
 
 /**
@@ -114,6 +114,8 @@ export interface PlanItem extends ScheduleEntry {
     cancelled?: boolean;
     /** zajęcia poza stałym planem, np. odrabiane w innym dniu */
     extra?: boolean;
+    /** konkretne zajęcia (z listą obecności); brak – sam stały termin, zajęć jeszcze nie utworzono */
+    sessionId?: string;
 }
 
 function overlaps(a: Pick<ScheduleEntry, 'startTime' | 'endTime'>, b: Pick<ScheduleEntry, 'startTime' | 'endTime'>): boolean {
@@ -155,9 +157,25 @@ export function weekPlan(entries: ScheduleEntry[], sessions: ScheduleSession[], 
                 roomLabel: s.roomLabel ?? entry?.roomLabel ?? 'sala niepodana',
                 cancelled: s.cancelled,
                 extra: !entry,
+                sessionId: s.id,
             };
         });
     return [...regular.filter((e) => !inWeek.some((s) => samePlace(e, s))), ...concrete];
+}
+
+/**
+ * Zajęcia jednego dnia („RRRR-MM-DD”) w kolejności godzin – np. „Dzisiejsze zajęcia” prowadzącego.
+ * Poza semestrem i bez semestru – pusta lista.
+ */
+export function dayPlan(schedule: Pick<Schedule, 'term' | 'entries' | 'sessions'>, date: string): PlanItem[] {
+    const { term } = schedule;
+    if (!term || date < term.startDate || date > term.endDate) {
+        return [];
+    }
+    const day = epochDay(date) - mondayOf(epochDay(date)) + 1;
+    return weekPlan(schedule.entries, schedule.sessions, term.startDate, termWeek(term.startDate, date))
+        .filter((item) => item.dayOfWeek === day)
+        .sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
 }
 
 /** Dni do pokazania: zawsze poniedziałek–piątek, weekend tylko gdy są w nim zajęcia. */

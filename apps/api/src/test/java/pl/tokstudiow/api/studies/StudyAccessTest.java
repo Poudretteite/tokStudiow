@@ -131,6 +131,39 @@ class StudyAccessTest extends IntegrationTest {
         enroll(deanScienceToken, annaId, computerScienceId, 8).andExpect(status().isBadRequest());
     }
 
+    // przypisanie wielu nowych studentów naraz
+
+    @Test
+    void deanOfficeAssignsManyNewStudentsAtOnce() throws Exception {
+        enrollMany(deanScienceToken, computerScienceId, annaId, janId)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].albumNumber").value("1001"))
+                .andExpect(jsonPath("$[1].albumNumber").value("1002"))
+                .andExpect(jsonPath("$[1].currentSemester").value(1));
+
+        unassigned(deanScienceToken).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void oneConflictRollsBackTheWholeBatch() throws Exception {
+        enroll(deanScienceToken, janId, computerScienceId, 1).andExpect(status().isCreated());
+
+        enrollMany(deanScienceToken, computerScienceId, annaId, janId).andExpect(status().isConflict());
+
+        // Anna nie została przypisana, mimo że była pierwsza na liście
+        unassigned(deanScienceToken)
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].albumNumber").value("1001"));
+    }
+
+    @Test
+    void batchAssignmentChecksFacultyRoleAndDuplicates() throws Exception {
+        enrollMany(deanScienceToken, medicineId, annaId).andExpect(status().isNotFound());
+        enrollMany(lecturerToken, computerScienceId, annaId).andExpect(status().isForbidden());
+        enrollMany(deanScienceToken, computerScienceId, annaId, annaId).andExpect(status().isBadRequest());
+    }
+
     // IDOR: odczyt cudzych danych
 
     @Test
@@ -224,6 +257,16 @@ class StudyAccessTest extends IntegrationTest {
                 .content("""
                         {"studentId": "%s", "fieldOfStudyId": "%s", "startYear": 2026, "currentSemester": %d}
                         """.formatted(studentId, fieldId, semester)));
+    }
+
+    private ResultActions enrollMany(String token, String fieldId, String... studentIds) throws Exception {
+        String ids = String.join("\", \"", studentIds);
+        return mvc.perform(post("/api/dean-office/studies/batch")
+                .header(AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"studentIds": ["%s"], "fieldOfStudyId": "%s", "startYear": 2026, "currentSemester": 1}
+                        """.formatted(ids, fieldId)));
     }
 
     private ResultActions unassigned(String token) throws Exception {
