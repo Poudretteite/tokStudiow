@@ -1,7 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { api } from '../../api/client';
-import type { AssessmentItem, ClassGroup, GradingScale, PartialGrade, RosterEntry } from '@tokstudiow/shared/api/types';
+import type {
+    AssessmentItem,
+    ClassGroup,
+    FinalGradeSheetRow,
+    GradingScale,
+    PartialGrade,
+    RosterEntry,
+} from '@tokstudiow/shared/api/types';
 import { Panel } from '../../components/Panel';
 import { QueryState } from '../../components/QueryState';
 import { Alert } from '../../components/ui/Alert';
@@ -10,7 +17,6 @@ import { Dialog } from '../../components/ui/Dialog';
 import { Table, Td, Th, Tr } from '../../components/ui/Table';
 import { TextField } from '../../components/ui/TextField';
 import { errorMessage } from '@tokstudiow/shared/i18n/errors';
-import { formatDate } from '@tokstudiow/shared/i18n/format';
 import { gradeHint, parseGrade } from '@tokstudiow/shared/i18n/grades';
 import { splitAttempts } from '@tokstudiow/shared/lib/attempts';
 import { GradeImportDialog } from './GradeImportDialog';
@@ -36,6 +42,11 @@ export function Gradebook({ group }: { group: ClassGroup }) {
         queryFn: () => api<PartialGrade[]>(`/api/lecturer/groups/${groupId}/partial-grades`),
     });
     const scales = useQuery({ queryKey: ['grading-scales'], queryFn: () => api<GradingScale[]>('/api/grading-scales') });
+    // ten sam klucz co w zakładce ocen końcowych: zatwierdzenie tam od razu blokuje wiersz tutaj
+    const finalSheet = useQuery({
+        queryKey: ['lecturer', 'groups', groupId, 'final-grade-sheet'],
+        queryFn: () => api<FinalGradeSheetRow[]>(`/api/lecturer/groups/${groupId}/final-grade-sheet`),
+    });
     const componentScale = scales.data?.find((s) => s.id === group.gradingScaleId);
 
     return (
@@ -46,7 +57,7 @@ export function Gradebook({ group }: { group: ClassGroup }) {
                         {(itemList) => (
                             <QueryState query={grades}>
                                 {(gradeList) =>
-                                    scales.data ? (
+                                    scales.data && finalSheet.data ? (
                                         <GradeTable
                                             group={group}
                                             groupId={groupId}
@@ -55,6 +66,7 @@ export function Gradebook({ group }: { group: ClassGroup }) {
                                             grades={gradeList}
                                             scales={scales.data}
                                             gradesKey={gradesKey}
+                                            locked={lockedEnrollments(finalSheet.data)}
                                         />
                                     ) : null
                                 }
@@ -82,6 +94,14 @@ export function Gradebook({ group }: { group: ClassGroup }) {
 
 // tabela: wpisywanie całej kolumny i korekta pojedynczej oceny
 
+/**
+ * Osoby z zatwierdzoną oceną końcową: ich oceny cząstkowe są zamknięte (serwer odrzuci i poprawkę,
+ * i nową próbę), więc nie podkreślamy ich ocen ani nie dajemy pola do wpisania.
+ */
+function lockedEnrollments(sheet: FinalGradeSheetRow[]): Set<string> {
+    return new Set(sheet.filter((row) => row.grades.some((g) => g.status === 'APPROVED')).map((row) => row.enrollmentId));
+}
+
 interface GradeTableProps {
     group: ClassGroup;
     groupId: string;
@@ -90,6 +110,7 @@ interface GradeTableProps {
     grades: PartialGrade[];
     scales: GradingScale[];
     gradesKey: string[];
+    locked: Set<string>;
 }
 
 interface CorrectionTarget {
@@ -98,7 +119,7 @@ interface CorrectionTarget {
     grade: PartialGrade;
 }
 
-function GradeTable({ group, groupId, students, items, grades, scales, gradesKey }: GradeTableProps) {
+function GradeTable({ group, groupId, students, items, grades, scales, gradesKey, locked }: GradeTableProps) {
     const queryClient = useQueryClient();
     const [activeItemId, setActiveItemId] = useState<string | null>(null);
     const [editingItem, setEditingItem] = useState<AssessmentItem | null>(null);
@@ -110,8 +131,10 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
     const inputs = useRef<(HTMLInputElement | null)[]>([]);
     const saveButton = useRef<HTMLButtonElement>(null);
     // termin korekty zależy od tego, czy ocenę wpisano w sesji, czy w sesji poprawkowej
-    const canCorrect = (grade: PartialGrade) => lecturerMayCorrect(partialGradeDeadline(group, grade.issuedAt));
-    const someLocked = grades.some((g) => !canCorrect(g));
+    const canCorrect = (grade: PartialGrade) =>
+        !locked.has(grade.enrollmentId) && lecturerMayCorrect(partialGradeDeadline(group, grade.issuedAt));
+    const someLate = grades.some((g) => !locked.has(g.enrollmentId) && !canCorrect(g));
+    const someApproved = students.some((s) => locked.has(s.enrollmentId));
 
     // Każdy element ma własną skalę: ocena 2,0–5,0 albo zal/nzal
     const scaleOf = (item: AssessmentItem) => scales.find((s) => s.id === item.gradingScaleId)!;
@@ -161,7 +184,7 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
         setPasted(null);
         setNotice(null);
         save.reset();
-        requestAnimationFrame(() => inputs.current[0]?.focus());
+        requestAnimationFrame(() => inputs.current.find((el) => el && !el.disabled)?.focus());
     }
 
     function cancel() {
@@ -175,7 +198,7 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
         setDrafts((current) => {
             const next = { ...current };
             for (const s of students) {
-                if (!next[s.enrollmentId]?.trim()) {
+                if (!locked.has(s.enrollmentId) && !next[s.enrollmentId]?.trim()) {
                     next[s.enrollmentId] = label;
                 }
             }
@@ -184,10 +207,12 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
     }
 
     // Enter / ↓ – następna osoba, ↑ – poprzednia; Enter w ostatnim wierszu przechodzi do przycisku zapisu
+    // zablokowane pola (zatwierdzona ocena końcowa) są pomijane
     function handleKeyDown(event: KeyboardEvent<HTMLInputElement>, index: number) {
+        const usable = (el: HTMLInputElement | null) => el !== null && !el.disabled;
         if (event.key === 'Enter' || event.key === 'ArrowDown') {
             event.preventDefault();
-            const next = inputs.current[index + 1];
+            const next = inputs.current.slice(index + 1).find(usable);
             if (next) {
                 next.focus();
             } else if (event.key === 'Enter') {
@@ -195,7 +220,7 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
             }
         } else if (event.key === 'ArrowUp') {
             event.preventDefault();
-            inputs.current[index - 1]?.focus();
+            inputs.current.slice(0, index).reverse().find(usable)?.focus();
         }
     }
 
@@ -206,8 +231,10 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
             return;
         }
         event.preventDefault();
-        setDrafts((current) => ({ ...current, ...result.drafts }));
-        const count = Object.keys(result.drafts).length;
+        const accepted = Object.fromEntries(Object.entries(result.drafts).filter(([id]) => !locked.has(id)));
+        const lockedSkipped = Object.keys(result.drafts).length - Object.keys(accepted).length;
+        setDrafts((current) => ({ ...current, ...accepted }));
+        const count = Object.keys(accepted).length;
         const first = students[index];
         setPasted(
             `Wklejono oceny: ${count}` +
@@ -215,6 +242,7 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
                     ? ' (dopasowane po numerze albumu)'
                     : `, od osoby: ${first.lastName} ${first.firstName}`) +
                 (result.skipped > 0 ? `; pominięte wiersze: ${result.skipped}` : '') +
+                (lockedSkipped > 0 ? `; pominięte osoby z zatwierdzoną oceną końcową: ${lockedSkipped}` : '') +
                 '. Sprawdź i zapisz.',
         );
     }
@@ -323,10 +351,26 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
                                                                 {g.gradeLabel} →
                                                             </span>
                                                         ))}
-                                                        {canCorrect(current) ? (
+                                                        {correction?.grade.id === current.id ? (
+                                                            <InlineCorrection
+                                                                groupId={groupId}
+                                                                target={correction}
+                                                                scale={scaleOf(item)}
+                                                                gradesKey={gradesKey}
+                                                                onClose={() => setCorrection(null)}
+                                                                onCorrected={(label) =>
+                                                                    setNotice(
+                                                                        `Poprawiono ocenę: ${student.firstName} ${student.lastName}, ${item.name} – ${label}.`,
+                                                                    )
+                                                                }
+                                                            />
+                                                        ) : canCorrect(current) ? (
                                                             <button
                                                                 type="button"
-                                                                onClick={() => setCorrection({ student, item, grade: current })}
+                                                                onClick={() => {
+                                                                    setNotice(null);
+                                                                    setCorrection({ student, item, grade: current });
+                                                                }}
                                                                 disabled={activeItemId !== null}
                                                                 aria-label={`Popraw pomyłkę w ocenie ${current.gradeLabel}: ${student.firstName} ${student.lastName}, ${item.name}`}
                                                                 title="Kliknij, aby poprawić błędnie wpisaną ocenę"
@@ -361,18 +405,30 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
                                                     }}
                                                     onKeyDown={(e) => handleKeyDown(e, index)}
                                                     onPaste={(e) => handlePaste(e, index)}
+                                                    disabled={locked.has(student.enrollmentId)}
+                                                    title={
+                                                        locked.has(student.enrollmentId)
+                                                            ? 'Ocena końcowa zatwierdzona – oceny cząstkowe są zamknięte'
+                                                            : undefined
+                                                    }
                                                     aria-label={`Ocena: ${student.firstName} ${student.lastName}`}
                                                     aria-invalid={value === null}
                                                     autoComplete="off"
                                                     inputMode={activeScale?.type === 'NUMERIC' ? 'decimal' : 'text'}
-                                                    className={`w-16 rounded-sm border px-2 py-1 text-[15px] outline-none focus:ring-2 ${
+                                                    className={`w-16 rounded-sm border px-2 py-1 text-[15px] outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-page ${
                                                         value === null
                                                             ? 'border-red-700 focus:ring-red-700/20'
                                                             : 'border-line focus:border-navy focus:ring-navy/20'
                                                     }`}
                                                 />
                                                 {value && <span className="text-sm font-semibold">{value.label}</span>}
-                                                {current && <span className="text-xs text-muted">było {current.gradeLabel}</span>}
+                                                {locked.has(student.enrollmentId) ? (
+                                                    <span className="text-xs text-muted">
+                                                        {current ? `${current.gradeLabel}, ` : ''}ocena końcowa zatwierdzona
+                                                    </span>
+                                                ) : (
+                                                    current && <span className="text-xs text-muted">było {current.gradeLabel}</span>
+                                                )}
                                             </div>
                                         </Td>
                                     );
@@ -384,8 +440,10 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
 
                     {!activeItem && (
                         <p className="border-t border-line px-4 py-2 text-sm text-muted">
-                            Pomyłka przy wpisywaniu? Kliknij podkreśloną ocenę, aby ją poprawić.
-                            {someLocked && ' Ocen bez podkreślenia nie poprawisz już sam – termin minął, zmiany wprowadza dziekanat.'}{' '}
+                            Pomyłka przy wpisywaniu? Kliknij podkreśloną ocenę, wpisz prawidłową i naciśnij Enter (Esc – anuluj).
+                            {someLate && ' Ocen bez podkreślenia nie poprawisz już sam – termin minął, zmiany wprowadza dziekanat.'}
+                            {someApproved &&
+                                ' Osoby z zatwierdzoną oceną końcową mają zamknięte oceny cząstkowe – zmienia się wtedy ocenę końcową (korekta w zakładce ocen końcowych lub przez dziekanat).'}{' '}
                             {sessionSummary(group, true)} Ocenę z poprawy zaliczenia wpisz przez „Wpisz oceny”, a pojawi się obok
                             poprzedniej.
                         </p>
@@ -431,17 +489,6 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
                 </Panel>
             </form>
 
-            {correction && (
-                <CorrectionDialog
-                    groupId={groupId}
-                    deadline={partialGradeDeadline(group, correction.grade.issuedAt)}
-                    target={correction}
-                    scale={scaleOf(correction.item)}
-                    gradesKey={gradesKey}
-                    onClose={() => setCorrection(null)}
-                    onCorrected={(label) => setNotice(`Poprawiono ocenę na ${label}.`)}
-                />
-            )}
             {importing && (
                 <GradeImportDialog
                     groupId={groupId}
@@ -467,19 +514,22 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
     );
 }
 
-// korekta błędnie wpisanej oceny
+// korekta błędnie wpisanej oceny – w samej komórce
 
-function CorrectionDialog({
-                              groupId,
-                              deadline,
-                              target,
-                              scale,
-                              gradesKey,
-                              onClose,
-                              onCorrected,
-                          }: {
+/**
+ * Pole w miejscu oceny: od razu zaznaczona dotychczasowa wartość, Enter zapisuje, Esc anuluje,
+ * wyjście z pola bez zmiany też anuluje. Poprawka zastępuje błędną ocenę (dziennik audytu zapisze,
+ * kto i kiedy ją zmienił); ocenę z poprawy zaliczenia wpisuje się jako kolejną próbę.
+ */
+function InlineCorrection({
+    groupId,
+    target,
+    scale,
+    gradesKey,
+    onClose,
+    onCorrected,
+}: {
     groupId: string;
-    deadline: string;
     target: CorrectionTarget;
     scale: GradingScale;
     gradesKey: string[];
@@ -487,7 +537,7 @@ function CorrectionDialog({
     onCorrected: (label: string) => void;
 }) {
     const queryClient = useQueryClient();
-    const [text, setText] = useState('');
+    const [text, setText] = useState(target.grade.gradeLabel);
     const value = parseGrade(text, scale);
     const unchanged = value?.label === target.grade.gradeLabel;
 
@@ -504,67 +554,47 @@ function CorrectionDialog({
         },
     });
 
-    function handleSubmit(event: FormEvent) {
-        event.preventDefault();
-        correct.mutate();
+    function commit() {
+        if (unchanged || text.trim() === '') {
+            onClose();
+        } else if (value && !correct.isPending) {
+            correct.mutate();
+        }
     }
 
+    function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            commit();
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            onClose();
+        }
+    }
+
+    const invalid = value === null;
     return (
-        <Dialog open onClose={onClose} title="Poprawa błędnie wpisanej oceny">
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                <p>
-                    <strong>
-                        {target.student.firstName} {target.student.lastName}
-                    </strong>{' '}
-                    ({target.student.albumNumber}), {target.item.name}
-                    <br />
-                    Wpisana ocena: <strong>{target.grade.gradeLabel}</strong>
-                    {target.grade.attempt > 1 && <> (próba {target.grade.attempt})</>}
-                </p>
-
-                <div>
-                    <TextField
-                        label="Prawidłowa ocena"
-                        required
-                        autoFocus
-                        autoComplete="off"
-                        inputMode={scale.type === 'NUMERIC' ? 'decimal' : 'text'}
-                        value={text}
-                        onChange={(e) => setText(e.currentTarget.value)}
-                    />
-                    <p className="mt-1 text-sm text-muted">
-                        {value ? (
-                            <>
-                                Zostanie zapisane: <strong className="text-ink">{value.label}</strong>
-                            </>
-                        ) : value === null ? (
-                            <span className="text-red-700">Nie ma takiej oceny w skali. Dozwolone: {gradeHint(scale)}.</span>
-                        ) : (
-                            <>Dozwolone: {gradeHint(scale)}</>
-                        )}
-                    </p>
-                </div>
-
-                <p className="text-sm text-muted">
-                    Poprawka zastępuje błędną ocenę: student zobaczy tylko prawidłową wartość. Powodu nie trzeba podawać –
-                    dziennik audytu zapisze, kto i kiedy zmienił ocenę. Pomyłki poprawiasz sam do {formatDate(deadline)},
-                    później tylko dziekanat. Jeśli student poprawiał zaliczenie, wpisz nową ocenę przez „Wpisz oceny” –
-                    zostanie zapisana jako kolejna próba.
-                </p>
-
-                {unchanged && <Alert>To ta sama ocena, która jest już wpisana.</Alert>}
-                {correct.isError && <Alert>{errorMessage(correct.error)}</Alert>}
-
-                <div className="flex justify-end gap-2">
-                    <Button type="button" variant="secondary" onClick={onClose}>
-                        Anuluj
-                    </Button>
-                    <Button type="submit" loading={correct.isPending} disabled={!value || unchanged}>
-                        Zapisz poprawkę
-                    </Button>
-                </div>
-            </form>
-        </Dialog>
+        <span className="inline-flex flex-col gap-1">
+            <input
+                autoFocus
+                onFocus={(e) => e.currentTarget.select()}
+                value={text}
+                onChange={(e) => setText(e.currentTarget.value)}
+                onKeyDown={handleKeyDown}
+                onBlur={() => (unchanged || text.trim() === '' ? onClose() : undefined)}
+                disabled={correct.isPending}
+                aria-label={`Prawidłowa ocena: ${target.student.firstName} ${target.student.lastName}, ${target.item.name}`}
+                aria-invalid={invalid}
+                autoComplete="off"
+                inputMode={scale.type === 'NUMERIC' ? 'decimal' : 'text'}
+                className={`w-16 rounded-sm border px-2 py-1 text-[15px] outline-none focus:ring-2 ${
+                    invalid ? 'border-red-700 focus:ring-red-700/20' : 'border-navy focus:ring-navy/20'
+                }`}
+            />
+            {invalid && <span className="text-xs text-red-700">Dozwolone: {gradeHint(scale)}</span>}
+            {!invalid && !unchanged && <span className="text-xs text-muted">Enter – zapisz, Esc – anuluj</span>}
+            {correct.isError && <span className="text-xs text-red-700">{errorMessage(correct.error)}</span>}
+        </span>
     );
 }
 

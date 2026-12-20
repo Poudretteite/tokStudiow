@@ -110,6 +110,31 @@ class ScheduleTest extends IntegrationTest {
     }
 
     @Test
+    void busyRoomsShowWhatOccupiesRoomsInTheChosenSlot() throws Exception {
+        add(lecture, 2, "10:00", "11:30", "ODD_WEEKS", a101).andExpect(status().isCreated());
+        add(seminar, 2, "12:00", "13:30", "WEEKLY", a102).andExpect(status().isCreated());
+
+        busyRooms(deanToken, lab2, "dayOfWeek=2&startTime=11:00&endTime=12:30&frequency=WEEKLY")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].roomId", contains(a101.getId().toString(), a102.getId().toString())))
+                .andExpect(jsonPath("$[0].courseCode").value("INF-2"));
+        // tygodnie parzyste nie kolidują z zajęciami w nieparzyste, a po 13:30 sala A 102 jest wolna
+        busyRooms(deanToken, lab2, "dayOfWeek=2&startTime=10:00&endTime=11:30&frequency=EVEN_WEEKS")
+                .andExpect(jsonPath("$", hasSize(0)));
+        busyRooms(deanToken, lab2, "dayOfWeek=2&startTime=13:30&endTime=15:00&frequency=SELECTED_WEEKS&weeks=1&weeks=3")
+                .andExpect(jsonPath("$", hasSize(0)));
+        busyRooms(deanToken, lab2, "dayOfWeek=2&startTime=12:00&endTime=11:00&frequency=WEEKLY")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("SCHEDULE_END_BEFORE_START"));
+
+        fixtures.deanOffice("dziekanat.wm@test.pl", fixtures.faculty("Wydział Medyczny", "WM"));
+        busyRooms(tokenFor("dziekanat.wm@test.pl"), lab2, "dayOfWeek=2&startTime=11:00&endTime=12:30&frequency=WEEKLY")
+                .andExpect(status().isNotFound());
+        busyRooms(tokenFor("piotr@test.pl"), lab2, "dayOfWeek=2&startTime=11:00&endTime=12:30&frequency=WEEKLY")
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void lecturerCannotTeachTwoGroupsAtOnce() throws Exception {
         add(lab1, 3, "08:00", "09:30", "WEEKLY", a101).andExpect(status().isCreated());
 
@@ -373,6 +398,11 @@ class ScheduleTest extends IntegrationTest {
 
     private ResultActions mySchedule(String email) throws Exception {
         return mvc.perform(get("/api/me/schedule").header(AUTHORIZATION, bearer(tokenFor(email))));
+    }
+
+    private ResultActions busyRooms(String token, ClassGroup group, String query) throws Exception {
+        return mvc.perform(get("/api/dean-office/groups/" + group.getId() + "/schedule/busy-rooms?" + query)
+                .header(AUTHORIZATION, bearer(token)));
     }
 
     private ResultActions groupSchedule(String token, ClassGroup group) throws Exception {

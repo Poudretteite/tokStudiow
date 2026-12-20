@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { api } from '../../api/client';
 import type { ClassGroup, Course, FacultyGroup, FieldOfStudy, Lecturer } from '@tokstudiow/shared/api/types';
 import { useAuth } from '../../auth/AuthContext';
@@ -14,6 +14,7 @@ import { Table, Td, Th, Tr } from '../../components/ui/Table';
 import { TextField } from '../../components/ui/TextField';
 import { errorMessage } from '@tokstudiow/shared/i18n/errors';
 import { COMPONENT_LABELS } from '@tokstudiow/shared/i18n/labels';
+import { matchesGroup } from '@tokstudiow/shared/lib/groupSearch';
 import { defaultTermId, useAcademicTerms, useFacultyCatalog } from './catalog';
 
 export function DeanGroupsPage() {
@@ -50,59 +51,106 @@ export function DeanGroupsPage() {
 }
 
 function TermGroups({ termId }: { termId: string }) {
+    const navigate = useNavigate();
     const groups = useQuery({
         queryKey: ['dean', 'groups', termId],
         queryFn: () => api<FacultyGroup[]>(`/api/dean-office/groups?academicTermId=${encodeURIComponent(termId)}`),
     });
+    // fraza w adresie: po powrocie z grupy („Wstecz”) lista jest dalej zawężona
+    const [params, setParams] = useSearchParams();
+    const query = params.get('q') ?? '';
+    const setQuery = (text: string) =>
+        setParams(
+            (current) => {
+                const next = new URLSearchParams(current);
+                if (text) {
+                    next.set('q', text);
+                } else {
+                    next.delete('q');
+                }
+                return next;
+            },
+            { replace: true },
+        );
 
     return (
         <QueryState query={groups}>
-            {(list) => (
-                <>
-                    <Panel title="Grupy w semestrze" flush>
-                        {list.length === 0 ? (
-                            <p className="p-4 text-muted">W tym semestrze nie ma jeszcze grup. Utwórz pierwszą poniżej.</p>
-                        ) : (
-                            <Table minWidth={720}>
-                                <thead>
-                                <tr>
-                                    <Th>Przedmiot</Th>
-                                    <Th>Forma zajęć</Th>
-                                    <Th>Grupa</Th>
-                                    <Th>Prowadzący</Th>
-                                    <Th className="text-right">Zapisani</Th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                {list.map(({ group, enrolledCount }) => (
-                                    <Tr key={group.id}>
-                                        <Td>
-                                            <Link
-                                                to={`/dean/groups/${group.id}`}
-                                                className="font-semibold text-navy underline-offset-2 hover:underline"
-                                            >
-                                                {group.courseName}
-                                            </Link>
-                                            <div className="text-xs text-muted">{group.courseCode}</div>
-                                        </Td>
-                                        <Td>{COMPONENT_LABELS[group.componentType]}</Td>
-                                        <Td>{group.groupNumber}</Td>
-                                        <Td>
-                                            {group.lecturerFirstName} {group.lecturerLastName}
-                                        </Td>
-                                        <Td className="text-right">
-                                            {enrolledCount}
-                                            {group.capacity !== null && <span className="text-muted"> / {group.capacity}</span>}
-                                        </Td>
-                                    </Tr>
-                                ))}
-                                </tbody>
-                            </Table>
-                        )}
-                    </Panel>
-                    <NewGroupForm termId={termId} groups={list.map((g) => g.group)} />
-                </>
-            )}
+            {(list) => {
+                const found = list.filter((g) => matchesGroup(g.group, query));
+                return (
+                    <>
+                        <Panel
+                            title="Grupy w semestrze"
+                            flush
+                            aside={list.length > 0 && <span className="text-sm">{query ? `${found.length} z ${list.length}` : list.length}</span>}
+                        >
+                            {list.length > 0 && (
+                                <div className="border-b border-line p-4">
+                                    <TextField
+                                        label="Szukaj grupy"
+                                        type="search"
+                                        placeholder="np. bazy lab 2, INF-BD, nazwisko prowadzącego"
+                                        autoComplete="off"
+                                        value={query}
+                                        onChange={(e) => setQuery(e.currentTarget.value)}
+                                        onKeyDown={(e) => {
+                                            // jedna pasująca grupa – Enter od razu ją otwiera
+                                            if (e.key === 'Enter' && found.length === 1) {
+                                                navigate(`/dean/groups/${found[0].group.id}`);
+                                            }
+                                        }}
+                                    />
+                                    {query && found.length === 1 && (
+                                        <p className="mt-1 text-sm text-muted">Enter – otwórz tę grupę.</p>
+                                    )}
+                                </div>
+                            )}
+                            {list.length === 0 ? (
+                                <p className="p-4 text-muted">W tym semestrze nie ma jeszcze grup. Utwórz pierwszą poniżej.</p>
+                            ) : found.length === 0 ? (
+                                <p className="p-4 text-muted">Żadna grupa nie pasuje do „{query}”.</p>
+                            ) : (
+                                <Table minWidth={720}>
+                                    <thead>
+                                    <tr>
+                                        <Th>Przedmiot</Th>
+                                        <Th>Forma zajęć</Th>
+                                        <Th>Grupa</Th>
+                                        <Th>Prowadzący</Th>
+                                        <Th className="text-right">Zapisani</Th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    {found.map(({ group, enrolledCount }) => (
+                                        <Tr key={group.id}>
+                                            <Td>
+                                                <Link
+                                                    to={`/dean/groups/${group.id}`}
+                                                    className="font-semibold text-navy underline-offset-2 hover:underline"
+                                                >
+                                                    {group.courseName}
+                                                </Link>
+                                                <div className="text-xs text-muted">{group.courseCode}</div>
+                                            </Td>
+                                            <Td>{COMPONENT_LABELS[group.componentType]}</Td>
+                                            <Td>{group.groupNumber}</Td>
+                                            <Td>
+                                                {group.lecturerFirstName} {group.lecturerLastName}
+                                            </Td>
+                                            <Td className="text-right">
+                                                {enrolledCount}
+                                                {group.capacity !== null && <span className="text-muted"> / {group.capacity}</span>}
+                                            </Td>
+                                        </Tr>
+                                    ))}
+                                    </tbody>
+                                </Table>
+                            )}
+                        </Panel>
+                        <NewGroupForm termId={termId} groups={list.map((g) => g.group)} />
+                    </>
+                );
+            }}
         </QueryState>
     );
 }
