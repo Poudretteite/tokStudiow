@@ -11,7 +11,7 @@ function icon(name: IconName) {
     );
 }
 
-/** Dolne zakładki studenta: plan, zajęcia (oceny i obecności), indeks i konto. */
+/** Dolne zakładki studenta: plan, zajęcia (oceny i obecności), ogłoszenia, indeks i konto. */
 export default function TabsLayout() {
     return (
         <Tabs
@@ -29,6 +29,10 @@ export default function TabsLayout() {
             <Tabs.Screen
                 name="groups"
                 options={{ title: 'Moje zajęcia', tabBarLabel: 'Zajęcia', tabBarIcon: icon('school-outline') }}
+            />
+            <Tabs.Screen
+                name="announcements"
+                options={{ title: 'Ogłoszenia', tabBarIcon: icon('megaphone-outline') }}
             />
             <Tabs.Screen
                 name="transcript"

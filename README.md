@@ -101,6 +101,7 @@ Aplikacja jest tylko dla studentów. Logowanie i dolne zakładki (Expo Router):
 
 - **Plan** – plan zajęć tydzień po tygodniu (A/B), z zajęciami odwołanymi i dodatkowymi,
 - **Zajęcia** – przedmioty, a w każdym oceny cząstkowe z wcześniejszymi próbami i obecności,
+- **Ogłoszenia** – od prowadzących, dziekanatu i uczelni, dotyczące grup, kierunku i wydziału studenta,
 - **Indeks** – zatwierdzone oceny końcowe pogrupowane po semestrach, ze średnią dla każdego kierunku,
 - **Konto** – dane konta, zmiana hasła i wylogowanie.
 
