@@ -1,0 +1,317 @@
+\chapter{Implementacja}
+\label{rozdz:implementacja}
+
+\section{Wykorzystane technologie}
+
+Dobór technologii (tab.~\ref{tab:stack}) kierował się trzema kryteriami: dojrzałością i aktywnym wsparciem
+projektu, wbudowanymi mechanizmami bezpieczeństwa oraz możliwością współdzielenia kodu między aplikacją webową
+a mobilną.
+
+\begin{longtable}{@{}p{3.2cm}p{4.4cm}p{6.5cm}@{}}
+\caption{Stos technologiczny}\label{tab:stack}\\
+\toprule
+Warstwa & Technologia & Zastosowanie \\
+\midrule
+\endfirsthead
+\toprule
+Warstwa & Technologia & Zastosowanie \\
+\midrule
+\endhead
+Backend & Java 21, Spring Boot 4.1~\cite{springboot} & REST API, wstrzykiwanie zależności, transakcje \\
+ & Spring Security 7~\cite{springsecurity} & uwierzytelnianie JWT, autoryzacja, nagłówki \\
+ & Hibernate 7 (JPA), Spring JDBC & mapowanie encji, zapytania i blokady \\
+ & springdoc-openapi & dokumentacja API (OpenAPI 3, Swagger UI) w trybie deweloperskim \\
+Baza danych & PostgreSQL 17~\cite{postgresql}, Flyway~\cite{flyway} & dane, wyzwalacze, wersjonowane migracje \\
+Aplikacja webowa & React 19~\cite{react}, TypeScript 7 & interfejs typu SPA \\
+ & React Router 8, TanStack Query 5~\cite{tanstack} & nawigacja, pobieranie i pamięć podręczna danych \\
+ & Tailwind CSS 4, Vite 8 & style, budowa aplikacji \\
+Aplikacja mobilna & Expo SDK 58~\cite{expo}, React Native 0.88 & aplikacja natywna na Androida i iOS \\
+ & Expo Router, Expo SecureStore & nawigacja oparta na plikach, magazyn tokenu \\
+Testy & JUnit 6, Testcontainers~\cite{testcontainers}, JaCoCo & testy jednostkowe i integracyjne API,
+  pokrycie kodu \\
+ & Vitest, Playwright~\cite{playwright}, OWASP ZAP~\cite{zap} & testy frontendu, end-to-end, skan
+  bezpieczeństwa \\
+Infrastruktura & Docker Compose, nginx, GitHub Actions & kontenery, reverse proxy, ciągła integracja \\
+\bottomrule
+\end{longtable}
+
+\section{Struktura repozytorium}
+
+Kod znajduje się w jednym repozytorium (\emph{monorepo}) zarządzanym przez npm workspaces:
+\begin{itemize}
+  \item \kod{apps/api} – backend Spring Boot z migracjami bazy i testami;
+  \item \kod{apps/web} – aplikacja webowa oraz konfiguracja nginx;
+  \item \kod{apps/mobile} – aplikacja mobilna Expo;
+  \item \kod{packages/shared} – wspólny kod TypeScript webu i aplikacji mobilnej;
+  \item \kod{e2e} – testy end-to-end, \kod{docs} – diagramy i raporty.
+\end{itemize}
+
+Pakiet \kod{packages/shared} zawiera wszystko, co nie zależy od platformy: typy odpowiedzi API, klasę błędu
+z polskimi komunikatami przypisanymi do kodów błędów, etykiety, logikę planu zajęć (tygodnie semestru, tygodnie
+A/B), zasady hasła, wyszukiwanie grup czy równy podział studentów między grupy. Test w tym pakiecie pilnuje,
+aby każdy kod błędu zwracany przez API miał polskie tłumaczenie. Komponenty interfejsu i obsługa sesji są
+osobne dla każdej aplikacji, ponieważ różnią się sposobem przechowywania tokenów.
+
+\section{Backend}
+
+\subsection{Organizacja kodu}
+
+Backend podzielono na pakiety według obszarów domeny, a nie według warstw technicznych: \kod{auth}, \kod{admin},
+\kod{university}, \kod{studies}, \kod{groups}, \kod{schedule}, \kod{grades}, \kod{attendance},
+\kod{announcements}, \kod{audit} i \kod{people}. Każdy pakiet zawiera kontroler REST, serwis z logiką
+biznesową, repozytoria i klasy żądań oraz odpowiedzi (rekordy Javy). Komponenty są łączone przez wstrzykiwanie zależności kontenera Spring, a konfiguracja opiera się na
+mechanizmie automatycznej konfiguracji Spring Boot \cite{springboot}. Encje nigdy nie są zwracane bezpośrednio
+– odpowiedź zawiera tylko pola przeznaczone dla danego odbiorcy. API liczy 88 adresów (105 operacji); ich
+dokumentację generuje springdoc-openapi, dostępną w trybie deweloperskim jako Swagger UI.
+
+Logika, której nie trzeba testować z bazą danych – wyliczanie propozycji ocen, zasady hasła, kolizje terminów –
+jest wydzielona do klas bez zależności od Springa i ma własne, szybkie testy jednostkowe.
+
+\subsection{Obsługa błędów}
+
+Wszystkie błędy mają ten sam format \emph{Problem Details} zdefiniowany w RFC~9457~\cite{rfc9457}
+(\kod{application/problem+json}), rozszerzony o stały kod błędu:
+
+\begin{lstlisting}
+{ "title": "Conflict", "status": 409, "detail": "Group is full", "code": "GROUP_FULL" }
+\end{lstlisting}
+
+Klient wybiera komunikat dla użytkownika na podstawie pola \kod{code}, a pole \kod{detail} służy wyłącznie
+programiście. Przy błędach walidacji odpowiedź zawiera listę niepoprawnych pól, przy imporcie – numery błędnych
+wierszy, a przy kolizji w planie – listę kolidujących zajęć. Dzięki temu interfejs może wskazać dokładnie,
+co należy poprawić.
+
+\subsection{Spójność danych przy współbieżności}
+
+Operacje zbiorcze (zapis wielu ocen, zapis wielu studentów, utworzenie kilku grup) wykonują się w jednej
+transakcji na zasadzie „wszystko albo nic”. Tam, gdzie dwie osoby mogłyby jednocześnie naruszyć regułę
+biznesową, zastosowano blokady – pesymistyczne tam, gdzie konflikt jest prawdopodobny, i optymistyczną tam,
+gdzie jest rzadki:
+\begin{itemize}
+  \item \textbf{blokada doradcza PostgreSQL na semestr} przy zmianach planu – dwa równoległe dodania terminu nie
+    mogą ominąć wzajemnie kontroli kolizji;
+  \item \textbf{blokady pesymistyczne wierszy} (\texttt{SELECT … FOR UPDATE}) przy zapisie do grupy – limit
+    miejsc nie może zostać przekroczony; przy zapisie do kilku grup naraz blokady są zakładane w stałej
+    kolejności identyfikatorów, co zapobiega zakleszczeniom;
+  \item \textbf{blokada optymistyczna} (kolumna wersji) przy ocenach końcowych – jeśli dwie osoby edytują tę
+    samą ocenę, druga dostaje informację o konflikcie zamiast nadpisać zmianę pierwszej.
+\end{itemize}
+
+\section{Najważniejsze mechanizmy domenowe}
+
+\subsection{Plan zajęć i kontrola kolizji}
+
+Termin w planie to dzień tygodnia, godziny, sala i częstotliwość: co tydzień, w tygodnie nieparzyste (A),
+parzyste (B) albo w wybrane tygodnie semestru – ta ostatnia opcja obsługuje kierunki, na których plan zmienia
+się co tydzień. Tydzień 1 to tydzień, w którym rozpoczyna się semestr; tę samą zasadę stosuje serwer
+i wspólny pakiet klientów.
+
+Przed zapisem terminu serwer sprawdza kolizje z całym planem semestru w trzech wymiarach: sali, prowadzącego
+i studentów. Studentów porównuje się po studiach na danym kierunku, dzięki czemu np. dwie grupy laboratoryjne
+mogą mieć zajęcia równocześnie, a student studiujący dwa kierunki nie blokuje planu żadnego z nich.
+Ta sama kontrola działa przy zapisie studenta do grupy i przy zmianie prowadzącego, aby kolizji nie dało się
+wprowadzić „tylnymi drzwiami”. Pojemność sali musi mieścić limit miejsc grupy.
+
+Formularz planu jeszcze przed zapisem pobiera zajęte sale dla wybranego terminu i dzieli listę sal na wolne
+oraz zajęte (z informacją, czym), więc dziekanat od razu wybiera właściwą salę zamiast poznawać kolizję
+dopiero po próbie zapisu.
+
+Z terminów planu powstają konkretne zajęcia (z datą), do których przypisana jest lista obecności. Prowadzący
+może zajęcia odwołać lub dodać dodatkowe – obie zmiany widać w planie studenta.
+
+\subsection{Oceny cząstkowe i końcowe}
+
+Prowadzący definiuje elementy zaliczenia (np. kolokwium, projekt) z wagą i skalą: ocena 2,0–5,0 liczona do
+średniej albo zal/nzal jako warunek zaliczenia. Każda ocena cząstkowa ma numer próby, więc poprawa nie nadpisuje
+pierwszej oceny – student widzi historię, a do propozycji oceny końcowej liczy się ostatnia próba.
+
+Propozycję oceny końcowej wylicza klasa \kod{GradeProposalCalculator}:
+\begin{itemize}
+  \item elementy „na ocenę” tworzą średnią ważoną, a wagi muszą sumować się do 100\%;
+  \item średnia jest zaokrąglana do najbliższej oceny ze skali (przy remisie w górę);
+  \item niezaliczony element zal/nzal daje najniższą ocenę niezaliczającą;
+  \item brak oceny z któregokolwiek elementu oznacza brak propozycji.
+\end{itemize}
+
+Oceny końcowe mają trzy terminy: pierwszy, poprawkowy i komisyjny; kolejny termin można wystawić dopiero po
+zatwierdzonym, niezaliczonym poprzednim. Zatwierdzenie oceny końcowej zamyka oceny cząstkowe danego studenta.
+Prowadzący może poprawić pomyłkę do końca terminu korekt (koniec sesji plus dwa dni), później korekty wykonuje
+dziekanat. Każda zmiana oceny trafia do dziennika zdarzeń wraz z poprzednią wartością.
+
+Średnia w indeksie to średnia arytmetyczna zatwierdzonych ocen liczbowych na danym kierunku; zaliczenia
+zal/nzal nie są do niej wliczane.
+
+\subsection{Import studentów}
+
+Dziekanat wkleja kolumny skopiowane z arkusza kalkulacyjnego albo wczytuje plik CSV. Import działa w dwóch
+krokach bez stanu po stronie serwera: podgląd sprawdza każdy wiersz i wskazuje błędy (np. powtórzony numer
+albumu), a zapis wykonuje się w jednej transakcji. System sam tworzy adres uczelniany według wzoru inicjały +
+numer albumu (np. \kod{an123456@tokstudiow.pl}) i losowe hasło startowe, które student musi zmienić przy
+pierwszym logowaniu. Listę loginów i haseł startowych dziekanat pobiera jako plik CSV.
+
+\section{Aplikacja webowa}
+
+Aplikacja webowa jest aplikacją jednostronicową napisaną w React z TypeScriptem. Dane z API pobiera
+i przechowuje TanStack Query: wyniki zapytań są buforowane, a po zapisie odświeżane są tylko zapytania, których
+zmiana dotyczy. Nawigację obsługuje React Router w trybie routera danych.
+
+Wybrana zakładka ekranu (np. „Oceny cząstkowe”, „Obecności”) jest zapisana w adresie, więc odświeżenie strony
+lub przesłanie linku otwiera ten sam widok. Odwiedzone zakładki pozostają zamontowane, dlatego wpisane, ale
+niezapisane oceny nie giną przy przełączaniu zakładek. Przed opuszczeniem strony z niezapisanymi danymi
+aplikacja pyta o potwierdzenie. Ponieważ router obsługuje tylko jedną blokadę nawigacji, ekrany zgłoszą stan
+„niezapisane zmiany” do jednego wspólnego strażnika:
+
+\begin{lstlisting}[morekeywords={export,function,const,boolean,return},keywordstyle=\bfseries]
+export function useUnsavedChanges(dirty: boolean) {
+    const report = useContext(UnsavedChangesContext);
+    const id = useId();
+    useEffect(() => {
+        report(id, dirty);
+        return () => report(id, false);
+    }, [report, id, dirty]);
+}
+\end{lstlisting}
+
+Token dostępu przechowywany jest wyłącznie w pamięci karty przeglądarki, a refresh token – w ciasteczku
+niedostępnym dla skryptów (rozdział~\ref{rozdz:bezpieczenstwo}).
+
+\section{Aplikacja mobilna}
+
+Aplikacja mobilna powstała w Expo (React Native) i jest przeznaczona dla studentów. Nawigację zapewnia Expo
+Router: każdy ekran to plik w katalogu \kod{src/app}, a dolne zakładki to Plan, Zajęcia, Ogłoszenia, Indeks
+i Konto. Logikę ocen, obecności i planu aplikacja importuje ze wspólnego pakietu, więc wyniki są identyczne jak
+w przeglądarce.
+
+Refresh token przechowywany jest w Expo SecureStore, czyli w systemowym Keychain (iOS) lub Keystore (Android),
+z dostępem tylko na tym urządzeniu i po odblokowaniu telefonu. Moduł sesji nie zależy od React Native – magazyn
+tokenu i funkcja \kod{fetch} są do niego wstrzykiwane – dzięki czemu jest testowany jednostkowo, łącznie
+z równoczesnym odświeżaniem tokenu i utratą połączenia.
+
+Adres serwera jest wbudowywany w aplikację przy budowie, ale można go zmienić bez budowania nowej wersji.
+Przytrzymanie nazwy aplikacji na ekranie logowania (lub tytułu ekranu braku połączenia) przez 1,5~s otwiera
+ukryte ustawienie adresu – przydatne, gdy komputer z serwerem dostanie w innej sieci nowy adres. Adres jest
+zapisywany dopiero wtedy, gdy zapytanie \kod{GET /api/me} bez tokenu zwraca odpowiedź 401 w formacie JSON,
+czyli gdy pod wskazanym adresem działa API systemu. Każde zapytanie ma limit 15~s, po którym jest traktowane
+jak brak połączenia, a ekran braku połączenia sam ponawia próbę co 15~s i po powrocie aplikacji z tła.
+
+\subsection{Praca bez połączenia z internetem}
+
+Ostatnie odpowiedzi API (plan całego semestru, lista zajęć, oceny, obecności, indeks i ogłoszenia) są zapisywane
+w pliku w prywatnym katalogu aplikacji za pomocą mechanizmu utrwalania pamięci podręcznej TanStack Query.
+Po uruchomieniu bez sieci aplikacja odtwarza sesję z zapisanych danych konta i pokazuje ostatni stan zamiast
+ekranu błędu. Ekran informuje, z kiedy pochodzą dane, np. „Brak połączenia – dane zapisane 20.12, 14:05”;
+po powrocie sieci pociągnięcie w dół albo powrót do aplikacji z tła odświeża dane. Ponieważ plan semestru
+pobierany jest jednym zapytaniem, offline dostępny jest każdy tydzień, nie tylko bieżący.
+
+Zapisane dane są usuwane przy wylogowaniu, po wygaśnięciu sesji i przy logowaniu na inne konto, a ich
+ważność wynosi 30 dni. Numer wersji formatu zapisu pozwala odrzucić stare dane po zmianie ich struktury
+w nowej wersji aplikacji.
+
+\section{Ergonomia – ograniczenie liczby czynności}
+\label{sec:ergonomia}
+
+Głównym założeniem projektowym interfejsu było ograniczenie liczby czynności potrzebnych do wykonania
+codziennych zadań. Zastosowano w tym celu trzy zasady: operacje zbiorcze zamiast pojedynczych, edycję
+w miejscu zamiast osobnych formularzy oraz pełną obsługę z klawiatury. Tabela~\ref{tab:ergonomia} zestawia
+najczęstsze zadania z rozwiązaniami w systemie.
+
+\begin{longtable}{@{}p{4.2cm}p{10.3cm}@{}}
+\caption{Najczęstsze zadania i sposób ich uproszczenia}\label{tab:ergonomia}\\
+\toprule
+Zadanie & Rozwiązanie \\
+\midrule
+\endfirsthead
+\toprule
+Zadanie & Rozwiązanie \\
+\midrule
+\endhead
+Oceny całej grupy z kolokwium & „Wpisz oceny” otwiera całą kolumnę: ocena i Enter przechodzi do następnej
+  osoby; „Uzupełnij puste” wpisuje jedną ocenę wszystkim pozostałym; kolumnę można wkleić z arkusza (także
+  z numerami albumów – oceny trafiają do właściwych osób) albo zaimportować; jeden przycisk zapisuje całość. \\
+Sprawdzenie obecności & Na stronie głównej „Dzisiejsze zajęcia”: jedno kliknięcie tworzy zajęcia z godzinami
+  i salą z planu; wszyscy są domyślnie obecni, prowadzący zaznacza tylko wyjątki klawiszami O/N/S/U. \\
+Oceny końcowe & Propozycje są już wpisane; prowadzący poprawia wyjątki i zatwierdza całą grupę jednym
+  przyciskiem. \\
+Poprawienie pomyłki w ocenie & Kliknięcie oceny w komórce dziennika, nowa ocena, Enter – bez osobnego
+  formularza. \\
+Zapisanie studentów do grup & Zaznaczenie wielu osób i zapis jednym przyciskiem; kilka grup jednym formularzem
+  i równy, alfabetyczny podział studentów między grupy jednym kliknięciem. \\
+Zmiana semestru lub statusu & Operacja na wszystkich zaznaczonych studentach naraz. \\
+Ogłoszenie do kilku grup & Jedno ogłoszenie do wielu odbiorców („Zaznacz wszystkie”). \\
+Znalezienie grupy & Wyszukiwarka po przedmiocie, formie, numerze i prowadzącym; Enter otwiera jedyny wynik. \\
+Ułożenie terminu w planie & Lista sal podzielona na wolne i zajęte w wybranym terminie. \\
+Logowanie & Sam login – domena uczelni dopisuje się automatycznie; w aplikacji mobilnej login jest
+  zapamiętany, wystarczy wpisać hasło. \\
+\bottomrule
+\end{longtable}
+
+Przykładowo, wpisanie ocen z kolokwium dla grupy 25 osób z arkusza kalkulacyjnego wymaga trzech czynności:
+kliknięcia „Wpisz oceny”, wklejenia kolumny i zapisu. Przy wpisywaniu ręcznym prowadzący nie używa myszy –
+wpisuje ocenę i naciska Enter.
+
+\section{Wybrane ekrany systemu}
+\label{sec:ekrany}
+
+Zrzuty ekranu wykonano na danych pokazowych, które system tworzy w trybie deweloperskim. Ekran logowania
+(rys.~\ref{fig:web-logowanie}) przyjmuje sam login – domena uczelni jest dopisywana automatycznie.
+
+\zrzut[0.55]{web-logowanie}{Ekran logowania aplikacji webowej}
+
+Student widzi tygodniowy plan zajęć (rys.~\ref{fig:web-plan}) z oznaczeniem tygodnia A/B, salą i prowadzącym;
+przyciski nad planem przełączają tydzień albo pokazują cały semestr. Indeks (rys.~\ref{fig:web-indeks}) zbiera
+oceny końcowe ze wszystkich semestrów, terminy, punkty ECTS i średnią ważoną.
+
+\zrzut{web-plan}{Plan zajęć studenta}
+\zrzut{web-indeks}{Indeks studenta ze średnią}
+
+Prowadzący pracuje na jednym ekranie grupy z trzema zakładkami. W dzienniku ocen cząstkowych
+(rys.~\ref{fig:web-oceny-czastkowe}) przycisk „Wpisz oceny” otwiera do edycji całą kolumnę, do której można
+wkleić oceny z arkusza. Zakładka ocen końcowych (rys.~\ref{fig:web-oceny-koncowe}) pokazuje średnią ważoną
+i propozycję oceny, którą zatwierdza się dla całej grupy jednym przyciskiem. Zakładka obecności
+(rys.~\ref{fig:web-obecnosci}) zawiera tabelę wszystkich zajęć grupy z procentem obecności każdego studenta.
+
+\zrzut{web-oceny-czastkowe}{Dziennik ocen cząstkowych prowadzącego}
+\zrzut{web-oceny-koncowe}{Oceny końcowe z propozycjami wyliczonymi z ocen cząstkowych}
+\zrzut{web-obecnosci}{Ewidencja obecności grupy}
+
+Pracownik dziekanatu układa plan zajęć z ekranu grupy (rys.~\ref{fig:web-dziekanat-plan}): po wybraniu dnia
+i godzin lista sal zawiera tylko sale wolne w tym terminie, a zapis kolidującego terminu jest odrzucany.
+Administrator przegląda dziennik zdarzeń (rys.~\ref{fig:web-audyt}) z autorem, czasem i wartościami przed
+i po zmianie.
+
+\zrzut{web-dziekanat-plan}{Układanie planu zajęć grupy przez dziekanat}
+\zrzut{web-audyt}{Dziennik zdarzeń w panelu administratora}
+
+Aplikacja mobilna pokazuje studentowi te same dane w układzie dopasowanym do telefonu. Plan zajęć
+(rys.~\ref{fig:mobile-plan}) jest listą dni tygodnia; dotknięcie zajęć otwiera ich szczegóły z ocenami
+cząstkowymi i obecnościami (rys.~\ref{fig:mobile-zajecia}). Indeks (rys.~\ref{fig:mobile-indeks}) grupuje oceny
+końcowe według semestrów. Ukryte ustawienie adresu serwera (rys.~\ref{fig:mobile-serwer}) otwiera się po
+przytrzymaniu nazwy aplikacji na ekranie logowania.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.42\textwidth}\centering
+    \fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxrule\relax]{zrzuty/mobile-plan.png}}
+    \caption{Plan zajęć w aplikacji mobilnej}
+    \label{fig:mobile-plan}
+  \end{minipage}\hspace{0.08\textwidth}%
+  \begin{minipage}[t]{0.42\textwidth}\centering
+    \fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxrule\relax]{zrzuty/mobile-indeks.png}}
+    \caption{Indeks w aplikacji mobilnej}
+    \label{fig:mobile-indeks}
+  \end{minipage}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.42\textwidth}\centering
+    \fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxrule\relax]{zrzuty/mobile-zajecia.png}}
+    \caption{Szczegóły zajęć: oceny cząstkowe i obecności}
+    \label{fig:mobile-zajecia}
+  \end{minipage}\hspace{0.08\textwidth}%
+  \begin{minipage}[t]{0.42\textwidth}\centering
+    \fbox{\includegraphics[width=\dimexpr\linewidth-2\fboxrule\relax]{zrzuty/mobile-serwer.png}}
+    \caption{Ukryte ustawienie adresu serwera}
+    \label{fig:mobile-serwer}
+  \end{minipage}
+\end{figure}

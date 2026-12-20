@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# APK z apps/mobile/scripts/build-apk.sh
+dist-apk/

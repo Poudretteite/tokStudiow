@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '../api/client';
 import type { Announcement, AnnouncementTarget } from '@tokstudiow/shared/api/types';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import { AnnouncementList, ContentField } from '../components/AnnouncementList';
 import { PageHeader } from '../components/PageHeader';
 import { Panel } from '../components/Panel';

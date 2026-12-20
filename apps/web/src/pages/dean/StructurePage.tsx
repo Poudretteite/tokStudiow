@@ -1,4 +1,4 @@
-import { useAuth } from '../../auth/AuthContext';
+import { useAuth } from '../../auth/useAuth';
 import { PageHeader } from '../../components/PageHeader';
 import { Alert } from '../../components/ui/Alert';
 import { Tabs } from '../../components/ui/Tabs';

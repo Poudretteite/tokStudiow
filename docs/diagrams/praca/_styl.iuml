@@ -1,0 +1,34 @@
+' Wspólny styl diagramów do pracy: bez tytułu (podpis jest w LaTeX-u), czcionka 14 przy dpi 200
+skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam roundCorner 4
+skinparam ArrowColor #1f3a5f
+skinparam usecase {
+  BackgroundColor #f4f6f9
+  BorderColor #1f3a5f
+}
+skinparam node {
+  BackgroundColor #f4f6f9
+  BorderColor #1f3a5f
+}
+skinparam component {
+  BackgroundColor White
+  BorderColor #1f3a5f
+}
+skinparam database {
+  BackgroundColor White
+  BorderColor #1f3a5f
+}
+skinparam class {
+  BackgroundColor White
+  BorderColor #1f3a5f
+  ArrowColor #1f3a5f
+}
+skinparam package {
+  BorderColor #8a9bb0
+  FontStyle bold
+}
+skinparam ParticipantBackgroundColor #f4f6f9
+skinparam ParticipantBorderColor #1f3a5f

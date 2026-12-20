@@ -1,10 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { AppState } from 'react-native';
+import { useIsRestoring, useQueryClient } from '@tanstack/react-query';
 import type { Me } from '@tokstudiow/shared/api/types';
 import { ApiError, session } from '../api';
+import { loadServerUrl } from '../api/server';
 import type { RefreshResult } from '../api/session';
+import { clearOfflineData } from '../offline/persister';
 
-/** checking – odtwarzanie sesji po starcie; offline – jest zapisana sesja, ale serwer nie odpowiada. */
+/** Dane konta w zapisanym stanie – bez sieci aplikacja otwiera się na nich zamiast ekranu błędu. */
+const ME_KEY = ['me', 'account'] as const;
+
+/**
+ * checking – odtwarzanie sesji po starcie; offline – jest zapisana sesja, ale serwer nie odpowiada
+ * i nie ma danych z poprzedniego połączenia (z nimi aplikacja działa normalnie, tylko z notką na ekranach).
+ */
 type Status = 'checking' | 'offline' | 'signedOut' | 'signedIn';
 
 interface AuthState {
@@ -24,11 +33,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [status, setStatus] = useState<Status>('checking');
     const [user, setUser] = useState<Me | null>(null);
     const queryClient = useQueryClient();
+    // zapisane dane (persister) wczytują się z pliku po starcie – decyzja „offline” czeka na nie
+    const isRestoring = useIsRestoring();
 
     const signOutLocally = useCallback(() => {
         setUser(null);
         setStatus('signedOut');
         queryClient.clear();
+        void clearOfflineData();
+    }, [queryClient]);
+
+    const signIn = useCallback((me: Me) => {
+        queryClient.setQueryData(ME_KEY, me);
+        setUser(me);
+        setStatus('signedIn');
+    }, [queryClient]);
+
+    /** Brak sieci: z danymi konta z ostatniego połączenia – zwykła praca na zapisanych danych. */
+    const offline = useCallback(() => {
+        const cached = queryClient.getQueryData<Me>(ME_KEY);
+        if (cached) {
+            setUser(cached);
+            setStatus('signedIn');
+        } else {
+            setStatus('offline');
+        }
     }, [queryClient]);
 
     useEffect(() => {
@@ -43,38 +72,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return;
         }
         if (result === 'offline') {
-            setStatus('offline');
+            offline();
             return;
         }
         try {
-            setUser(await session.request<Me>('/api/me'));
-            setStatus('signedIn');
+            signIn(await session.request<Me>('/api/me'));
         } catch (e) {
-            // 401 – sesję już zamknął setExpiredHandler; inne błędy (sieć, 5xx) – ekran ponownej próby
+            // 401 – sesję już zamknął setExpiredHandler; inne błędy (sieć, 5xx) – zapisane dane albo ekran ponownej próby
             if (e instanceof ApiError && e.status === 401) {
                 signOutLocally();
             } else {
-                setStatus('offline');
+                offline();
             }
         }
-    }, [signOutLocally]);
+    }, [signOutLocally, signIn, offline]);
 
-    // po uruchomieniu aplikacji: sesja z zapisanego refresh tokenu (stan ustawia się dopiero po odpowiedzi)
+    // po uruchomieniu aplikacji (i wczytaniu zapisanych danych): adres serwera, potem sesja z zapisanego refresh tokenu
     useEffect(() => {
-        session.restore().then(apply, () => setStatus('offline'));
-    }, [apply]);
+        if (!isRestoring) {
+            loadServerUrl()
+                .then(() => session.restore())
+                .then(apply, offline);
+        }
+    }, [apply, offline, isRestoring]);
+
+    /**
+     * Ekran „Brak połączenia” nie czeka na przycisk: co 15 s i po powrocie do aplikacji następuje
+     * cicha próba – gdy telefon odzyska internet, aplikacja sama wraca do pracy.
+     */
+    useEffect(() => {
+        if (status !== 'offline') {
+            return;
+        }
+        const attempt = () => {
+            void session.restore().then((result) => {
+                if (result !== 'offline') {
+                    void apply(result);
+                }
+            });
+        };
+        const timer = setInterval(attempt, 15000);
+        const subscription = AppState.addEventListener('change', (state) => state === 'active' && attempt());
+        return () => {
+            clearInterval(timer);
+            subscription.remove();
+        };
+    }, [status, apply]);
 
     const login = useCallback(async (email: string, password: string) => {
         await session.login(email, password);
-        setUser(await session.request<Me>('/api/me'));
-        setStatus('signedIn');
-    }, []);
+        // inne konto niż poprzednio na tym telefonie – żadnych cudzych danych z pamięci
+        queryClient.clear();
+        signIn(await session.request<Me>('/api/me'));
+    }, [queryClient, signIn]);
 
     const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
         await session.changePassword(currentPassword, newPassword);
         queryClient.clear();
-        setUser(await session.request<Me>('/api/me'));
-    }, [queryClient]);
+        signIn(await session.request<Me>('/api/me'));
+    }, [queryClient, signIn]);
 
     const logout = useCallback(async () => {
         await session.logout();

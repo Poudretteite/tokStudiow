@@ -34,21 +34,33 @@ interface Tokens {
 }
 
 export interface SessionOptions {
-    baseUrl: string;
+    /** adres API; funkcja – gdy adres może się zmienić w trakcie działania aplikacji */
+    baseUrl: string | (() => string);
     storage: TokenStorage;
     fetchFn?: FetchFn;
+    /** po tym czasie bez odpowiedzi zapytanie kończy się jak brak połączenia */
+    timeoutMs?: number;
 }
 
-export function createSession({ baseUrl, storage, fetchFn = fetch }: SessionOptions) {
+export function createSession({ baseUrl, storage, fetchFn = fetch, timeoutMs = 15000 }: SessionOptions) {
     let accessToken: string | null = null;
     let refreshInFlight: Promise<RefreshResult> | null = null;
     let onExpired: (() => void) | null = null;
 
+    /**
+     * Słaby zasięg potrafi zawiesić połączenie na minuty – limit czasu zamienia je w zwykły brak sieci,
+     * po którym aplikacja pokazuje zapisane dane i może spróbować ponownie.
+     */
     async function send(path: string, init: RequestInit = {}): Promise<Response> {
+        const base = typeof baseUrl === 'function' ? baseUrl() : baseUrl;
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
         try {
-            return await fetchFn(baseUrl + path, init);
+            return await fetchFn(base + path, { ...init, signal: init.signal ?? controller.signal });
         } catch {
             throw new OfflineError();
+        } finally {
+            clearTimeout(timer);
         }
     }
 

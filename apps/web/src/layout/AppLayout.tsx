@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import type { Role } from '@tokstudiow/shared/api/types';
 import { Seal } from '../components/Seal';
 import { ROLE_LABELS } from '@tokstudiow/shared/i18n/labels';

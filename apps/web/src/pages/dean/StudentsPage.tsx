@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
 import type { StudyRecord, StudyStatus, UnassignedStudent } from '@tokstudiow/shared/api/types';
-import { useAuth } from '../../auth/AuthContext';
+import { useAuth } from '../../auth/useAuth';
 import { PageHeader } from '../../components/PageHeader';
 import { ResetPasswordDialog } from '../../components/ResetPasswordDialog';
 import { Panel } from '../../components/Panel';

@@ -1,0 +1,51 @@
+\chapter{Podsumowanie}
+\label{rozdz:podsumowanie}
+
+Celem pracy było zaprojektowanie i wdrożenie prototypu systemu do zarządzania tokiem studiów, który byłby
+szybszy i prostszy w obsłudze od rozwiązań stosowanych na uczelniach. Cel ten został osiągnięty: powstał
+działający system złożony z backendu REST, aplikacji webowej dla wszystkich ról oraz aplikacji mobilnej dla
+studentów, wdrażany w kontenerach Docker i weryfikowany automatycznie przy każdej zmianie.
+
+Zrealizowano wszystkie wymagania funkcjonalne opisane w rozdziale~\ref{rozdz:projekt}: od konfiguracji
+struktury uczelni, przez import studentów, grupy zajęciowe i plan zajęć z kontrolą kolizji, po dziennik ocen,
+oceny końcowe z terminami poprawkowymi, obecności, ogłoszenia i indeks ze średnią. Szczególną uwagę
+poświęcono liczbie czynności potrzebnych do wykonania codziennych zadań – wpisanie ocen całej grupy,
+sprawdzenie obecności czy zatwierdzenie ocen końcowych wymaga kilku działań zamiast kilkudziesięciu.
+
+Najważniejsze wyniki pracy:
+\begin{itemize}
+  \item spójny model danych (26 tabel) odwzorowujący strukturę uczelni i przebieg studiów, także studiowanie
+    kilku kierunków jednocześnie;
+  \item reguły domenowe pilnowane po stronie serwera i odporne na równoczesną pracę wielu osób;
+  \item zabezpieczenia zgodne z zaleceniami OWASP i NIST: rotowane refresh tokeny z wykrywaniem ponownego
+    użycia, ochrona przed odgadywaniem haseł, kontrola dostępu do obiektów, nagłówki bezpieczeństwa
+    i niezmienialny dziennik zdarzeń;
+  \item aplikacja mobilna działająca także bez połączenia z internetem;
+  \item 408 testów backendu z pokryciem 97\% linii, testy klientów, 9 scenariuszy end-to-end oraz skan
+    OWASP ZAP bez ostrzeżeń.
+\end{itemize}
+
+Ograniczeniem prototypu jest to, że nie był testowany na danych i przy obciążeniu rzeczywistego wydziału ani
+przez użytkowników spoza projektu. Pomiary czasu odpowiedzi potwierdzają jedynie brak kosztownych operacji
+przy danych mniejszych niż dane całej uczelni.
+
+\section{Kierunki dalszego rozwoju}
+
+System zaprojektowano tak, aby można go było rozbudowywać o kolejne moduły bez zmian w istniejącej strukturze.
+Do najważniejszych kierunków rozwoju należą:
+\begin{itemize}
+  \item \textbf{powiadomienia push} – informowanie studentów o nowych ocenach, ogłoszeniach i odwołanych
+    zajęciach; schemat bazy zawiera już tabelę urządzeń, a aplikacja mobilna powstała w Expo, które udostępnia
+    usługę powiadomień;
+  \item \textbf{eksport dokumentów} – protokoły ocen do PDF i listy do arkusza XLSX;
+  \item \textbf{wnioski elektroniczne} – składanie i rozpatrywanie wniosków (np. o urlop dziekański, warunkowy
+    wpis), w tym stypendialnych;
+  \item \textbf{moduły toku studiów} – praktyki, ankiety oceny zajęć, szkolenia oraz obsługa prac dyplomowych;
+  \item \textbf{integracje} – logowanie jednokrotne (SSO) z kontem uczelnianym, wymiana danych z systemem
+    POL-on i systemami e-learningowymi;
+  \item \textbf{aplikacja mobilna dla prowadzących} – np. sprawdzanie obecności z telefonu;
+  \item \textbf{testy obciążeniowe i monitorowanie} – sprawdzenie wydajności na danych całej uczelni oraz
+    zbieranie metryk działania w środowisku produkcyjnym;
+  \item \textbf{publikacja aplikacji mobilnej} – podpisanie własnym kluczem i dystrybucja przez sklepy
+    Google Play i App Store.
+\end{itemize}

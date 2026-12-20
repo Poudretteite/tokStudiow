@@ -192,4 +192,28 @@ describe('mobile session', () => {
         expect(storage.value).toBeNull();
         expect(await session.restore()).toBe('invalid');
     });
+
+    it('reads the server address on every request, so a changed address applies at once', async () => {
+        const urls: string[] = [];
+        let base = 'http://stary:8081';
+        const fetchFn: FetchFn = async (url) => {
+            urls.push(url);
+            return json(200, tokens(1));
+        };
+        const session = createSession({ baseUrl: () => base, storage: memoryStorage(), fetchFn });
+
+        await session.login('anna@uczelnia.pl', 'dobre-haslo');
+        base = 'http://nowy:8081';
+        await session.request('/api/me');
+
+        expect(urls).toEqual(['http://stary:8081/api/auth/login', 'http://nowy:8081/api/me']);
+    });
+
+    it('treats a request without an answer in time as offline', async () => {
+        const hanging: FetchFn = (_url, init) =>
+            new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))));
+        const session = createSession({ baseUrl: 'http://api.test', storage: memoryStorage(), fetchFn: hanging, timeoutMs: 10 });
+
+        await expect(session.login('anna@uczelnia.pl', 'dobre-haslo')).rejects.toBeInstanceOf(OfflineError);
+    });
 });

@@ -1,0 +1,98 @@
+@startuml
+' Diagram przypadków użycia – funkcje zrealizowane w systemie. Render: docs/diagrams/README.md
+skinparam dpi 200
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam usecase {
+  BackgroundColor #f4f6f9
+  BorderColor #1f3a5f
+}
+skinparam ArrowColor #1f3a5f
+top to bottom direction
+skinparam ranksep 40
+skinparam nodesep 20
+
+
+rectangle "tokStudiow" {
+  rectangle "Wszyscy" {
+    actor "Użytkownik\n(każda rola)" as user
+    usecase "Zaloguj się" as UC_login
+    usecase "Zmień hasło\n(wymuszone przy haśle startowym)" as UC_pass
+    usecase "Czytaj ogłoszenia" as UC_ann
+  }
+  rectangle "Student" as R_student {
+    actor "Student" as student
+    usecase "Przeglądaj plan zajęć\n(tygodnie A/B, odwołane zajęcia)" as UC_plan
+    usecase "Sprawdź oceny i obecności" as UC_grades
+    usecase "Przeglądaj indeks ze średnią" as UC_index
+  }
+  rectangle "Administrator" as R_admin {
+    actor "Administrator" as admin
+    usecase "Zarządzaj kontami i resetuj hasła" as UC_users
+    usecase "Konfiguruj wydziały, semestry i sale" as UC_conf
+    usecase "Przeglądaj dziennik zdarzeń (audyt)" as UC_audit
+  }
+  rectangle "Prowadzący" as R_lecturer {
+    actor "Prowadzący" as lecturer
+    usecase "Prowadź dziennik ocen cząstkowych\n(cała kolumna, wklejenie, import)" as UC_partial
+    usecase "Popraw ocenę w terminie korekt" as UC_fix
+    usecase "Przeglądaj swój plan zajęć" as UC_lplan
+    usecase "Zatwierdź oceny końcowe grupy" as UC_final
+    usecase "Sprawdź obecność\n(dzisiejsze zajęcia)" as UC_att
+    usecase "Opublikuj ogłoszenie\n(wielu odbiorców naraz)" as UC_post
+  }
+  rectangle "Dziekanat" as R_dean {
+    actor "Dziekanat" as dean
+    usecase "Zarządzaj kierunkami i przedmiotami" as UC_struct
+    usecase "Importuj studentów\n(CSV / wklejka z Excela)" as UC_import
+    usecase "Twórz grupy i zapisuj studentów\n(równy podział)" as UC_groups
+    usecase "Układaj plan zajęć\n(kontrola kolizji, wolne sale)" as UC_sched
+    usecase "Koryguj oceny po terminie" as UC_deanfix
+    usecase "Opublikuj ogłoszenie\n(kierunek, wydział, uczelnia)" as UC_dpost
+  }
+}
+
+user --> UC_login
+user --> UC_pass
+user --> UC_ann
+student --> UC_plan
+student --> UC_grades
+student --> UC_index
+lecturer --> UC_lplan
+lecturer --> UC_partial
+lecturer --> UC_final
+lecturer --> UC_att
+lecturer --> UC_post
+UC_fix .up.> UC_partial : <<extend>>
+dean --> UC_struct
+dean --> UC_import
+dean --> UC_groups
+dean --> UC_sched
+dean --> UC_deanfix
+dean --> UC_dpost
+admin --> UC_users
+admin --> UC_conf
+admin --> UC_audit
+
+' układ: przypadki każdej roli jeden pod drugim
+UC_login -[hidden]down- UC_pass
+UC_pass -[hidden]down- UC_ann
+UC_plan -[hidden]down- UC_grades
+UC_grades -[hidden]down- UC_index
+UC_partial -[hidden]down- UC_fix
+UC_fix -[hidden]down- UC_lplan
+UC_lplan -[hidden]down- UC_final
+UC_final -[hidden]down- UC_att
+UC_att -[hidden]down- UC_post
+UC_struct -[hidden]down- UC_import
+UC_import -[hidden]down- UC_groups
+UC_groups -[hidden]down- UC_sched
+UC_sched -[hidden]down- UC_deanfix
+UC_deanfix -[hidden]down- UC_dpost
+UC_users -[hidden]down- UC_conf
+UC_conf -[hidden]down- UC_audit
+
+' dwa rzędy ról: Wszyscy, Student, Administrator – nad nimi; Prowadzący i Dziekanat – pod nimi
+UC_ann -[hidden]down- lecturer
+UC_audit -[hidden]down- dean
+@enduml

@@ -1,0 +1,104 @@
+\chapter{Analiza problemu i przegląd istniejących rozwiązań}
+\label{rozdz:analiza}
+
+Zarządzanie tokiem studiów na współczesnej uczelni wyższej nie ogranicza się wyłącznie do ewidencjonowania ocen
+i wydawania zaświadczeń. W praktyce jest to system naczyń połączonych, wymagający ciągłej i bezbłędnej
+komunikacji pomiędzy administracją, kadrą dydaktyczną oraz tysiącami studentów. Najczęściej pojawiające się
+problemy w tym procesie wynikają z rozproszenia informacji oraz opóźnień w ich przetwarzaniu.
+
+Do najważniejszych problemów należą m.in. konieczność korzystania z wielu niezintegrowanych narzędzi,
+ograniczona intuicyjność interfejsów użytkownika oraz powtarzalne, ręczne czynności przy wprowadzaniu danych.
+W efekcie pracownicy administracyjni tracą czas na czynności biurowe, a studenci zmagają się z dezinformacją.
+Rozwiązanie tego problemu wymaga scentralizowanego narzędzia, które integruje te procesy, pozostając
+jednocześnie intuicyjnym w obsłudze.
+
+Aplikacja opisana w pracy ma zatem zrealizować następujące cele w kontekście zdefiniowanego problemu:
+\begin{itemize}
+  \item umożliwić szybkie odzwierciedlenie struktury uczelni i sprawne zarządzanie cyklem dydaktycznym;
+  \item zapewnić wykładowcom ergonomiczne narzędzia do ewidencji postępów studentów;
+  \item scentralizować komunikację, udostępniając studentom spójny widok ich studiów w przeglądarce
+    i w aplikacji mobilnej;
+  \item zagwarantować bezpieczny obieg wrażliwych danych osobowych i edukacyjnych.
+\end{itemize}
+
+W przypadku systemów wielodostępnych kluczowe są również ograniczenia technologiczne: system musi zachować
+spójność danych, gdy wiele osób jednocześnie zapisuje studentów do grup czy układa plan, oraz zapewnić płynność
+interakcji na różnorodnych urządzeniach końcowych.
+
+\section{Przegląd klas istniejących rozwiązań i ich ograniczeń}
+
+Istniejące na rynku narzędzia wspierające edukację wyższą można podzielić na trzy główne klasy. Każda z nich
+posiada unikalne zalety, ale też specyficzne ograniczenia w kontekście płynnego zarządzania tokiem studiów.
+
+\subsection{Konsorcjalne systemy obsługi studiów (np. USOS)}
+
+Uniwersytecki System Obsługi Studiów (USOS)~\cite{usos} to rozbudowane, najczęściej spotykane na polskich
+uczelniach publicznych oprogramowanie. Jego funkcjonalność obejmuje niemal każdy aspekt życia akademickiego: od
+rekrutacji, przez obsługę elektronicznych legitymacji i płatności, po sprawozdawczość centralną (integracja
+z systemem POL-on) i obsługę programu Erasmus+.
+
+Rozwiązania tego typu posiadają jednak istotne ograniczenia:
+\begin{itemize}
+  \item interfejs bywa niespójny i mało intuicyjny dla nowych użytkowników;
+  \item wysoki próg wejścia technologicznego i trudności we wdrożeniu systemu na mniejszych uczelniach,
+    niezrzeszonych w konsorcjum;
+  \item duża złożoność systemu utrudnia szybkie dostosowanie go do niestandardowych potrzeb konkretnego wydziału.
+\end{itemize}
+
+\subsection{Komercyjne moduły klasy ERP (np. Wirtualna Uczelnia)}
+
+Wirtualna Uczelnia to najczęściej moduł frontowy rozbudowanych systemów klasy ERP (Enterprise Resource
+Planning), oferowanych przez firmy komercyjne. Są to bezpośredni konkurenci USOS-a, popularni zwłaszcza na
+uczelniach prywatnych. Obsługują one e-podania, finanse uczelni, integrację z systemami bankowymi oraz
+elektroniczne protokoły. UX bywa bardziej przyjazny dla studentów, ale niekoniecznie dla pracowników
+administracyjnych.
+
+Ograniczenia rozwiązań komercyjnych wynikają z ich biznesowej natury:
+\begin{itemize}
+  \item wysokie koszty wdrożenia i utrzymania licencji, co uzależnia uczelnię od konkretnego dostawcy
+    oprogramowania (zjawisko \emph{vendor lock-in});
+  \item częste skupienie architektury na procesach finansowych i zarządczych i zepchnięcie ergonomii pracy
+    studenta czy wykładowcy na dalszy plan;
+  \item zamknięty kod źródłowy, który ogranicza możliwości autorskiej rozbudowy systemu o nowe moduły.
+\end{itemize}
+
+\subsection{Platformy e-learningowe klasy LMS (np. Moodle)}
+
+Systemy klasy LMS (Learning Management System), takie jak Moodle~\cite{moodle}, stanowią standard w prowadzeniu
+dydaktyki na odległość. Oferują rozbudowane narzędzia do weryfikacji wiedzy (quizy), udostępniania materiałów,
+forów dyskusyjnych oraz monitorowania aktywności na kursach. Ich największą zaletą jest otwarta licencja
+i ogromna elastyczność.
+
+W kontekście zarządzania administracyjnego wykazują one jednak braki:
+\begin{itemize}
+  \item nie są systemami administracyjnymi uczelni – nie służą do formalnego dokumentowania toku studiów,
+    wystawiania dyplomów czy sprawozdawczości do ministerstwa;
+  \item nie mają pełnej funkcjonalności administracyjnej, a integracja z systemem dziekanatu wymaga dodatkowej
+    konfiguracji.
+\end{itemize}
+
+Przeprowadzona analiza wskazuje, że pomimo dostępności zaawansowanych systemów informatycznych wspierających
+funkcjonowanie uczelni, nadal istnieje przestrzeń do usprawnień, szczególnie w zakresie ergonomii interfejsów,
+dostępności mobilnej oraz liczby czynności potrzebnych do wykonania codziennych zadań.
+
+Zidentyfikowane ograniczenia sugerują potrzebę opracowania rozwiązania, które łączyłoby funkcjonalność systemów
+administracyjnych z użytecznością nowoczesnych aplikacji, przy jednoczesnym zachowaniu wymagań formalnych
+i bezpieczeństwa.
+
+\section{Kontekst technologiczny: aplikacje webowe i mobilne w architekturze klient–serwer}
+
+W odpowiedzi na przedstawione ograniczenia realizacja opisywanych założeń wymaga oparcia systemu o nowoczesny
+stos technologiczny. Aplikacje działające w środowisku internetowym oraz mobilnym muszą sprostać wyzwaniom
+związanym z różnorodnością urządzeń końcowych, niestabilnością połączenia sieciowego oraz bezpieczeństwem danych.
+
+Aby zapewnić niezależność interfejsu od logiki biznesowej, w projekcie wykorzystano architekturę klient–serwer.
+Warstwa serwerowa (backend) działa jako centralny punkt przetwarzania informacji. Odpowiada za walidację danych,
+zarządzanie relacyjną bazą danych oraz autoryzację użytkowników w oparciu o ich role (RBAC, \emph{Role-Based
+Access Control}). Komunikacja z serwerem odbywa się poprzez bezstanowy interfejs REST, co pozwala na jednoczesną
+i niezależną obsługę wielu platform klienckich.
+
+Warstwa prezentacji (frontend) została rozdzielona na dwa środowiska. Pierwszym jest responsywna aplikacja
+webowa typu SPA (\emph{Single Page Application}), która dynamicznie odświeża tylko potrzebne fragmenty ekranu,
+eliminując opóźnienia związane z przeładowywaniem całych stron. Drugim środowiskiem jest natywna aplikacja
+mobilna dla studentów, która komunikuje się z tym samym serwerem, przechowuje dane sesji w zaszyfrowanym
+magazynie systemu i działa także bez połączenia z internetem na danych zapisanych przy ostatniej synchronizacji.

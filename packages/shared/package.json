@@ -10,9 +10,11 @@
   "scripts": {
     "lint": "oxlint",
     "test": "vitest run",
+    "coverage": "vitest run --coverage --coverage.include=src --coverage.reporter=text-summary --coverage.reporter=html",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "^5.0.5",
     "oxlint": "^1.90.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.4",

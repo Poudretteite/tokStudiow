@@ -1,0 +1,26 @@
+@startuml
+!include _styl.iuml
+top to bottom direction
+skinparam ranksep 35
+skinparam nodesep 25
+actor "Pracownik\nuczelni" as staff
+actor "Student" as student
+node "Przeglądarka" as browser {
+  component "Aplikacja webowa\nReact + TypeScript" as spa
+}
+node "Telefon" as phone {
+  component "Aplikacja mobilna\nExpo / React Native" as mobile
+}
+node "Serwer (Docker Compose)" as server {
+  component "nginx\npliki SPA, proxy /api,\nnagłówki bezpieczeństwa" as nginx
+  component "Spring Boot\nREST API, JWT,\nRBAC, audyt" as api
+  database "PostgreSQL\nmigracje Flyway" as db
+}
+staff --> spa
+student --> spa
+student --> mobile
+spa --> nginx : HTTPS
+mobile --> nginx : HTTPS
+nginx --> api : HTTP
+api --> db : JDBC
+@enduml

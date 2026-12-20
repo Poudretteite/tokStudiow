@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router';
 import type { Role } from '@tokstudiow/shared/api/types';
-import { useAuth } from './AuthContext';
+import { useAuth } from './useAuth';
 
 export function RequireRole({ roles }: { roles: Role[] }) {
     const { user } = useAuth();

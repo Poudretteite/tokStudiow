@@ -11,6 +11,8 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "pl.tokstudiow.mobile",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -21,7 +23,8 @@
     },
     "plugins": [
       "expo-secure-store",
-      "expo-router"
+      "expo-router",
+      "expo-build-properties"
     ]
   }
 }

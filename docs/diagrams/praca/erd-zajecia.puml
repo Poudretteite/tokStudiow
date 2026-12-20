@@ -1,0 +1,26 @@
+@startuml
+!include _styl.iuml
+hide circle
+hide methods
+hide stereotypes
+hide members
+top to bottom direction
+entity student_profiles
+entity studies
+entity class_groups
+entity group_enrollments
+entity schedule_entries
+entity rooms
+entity class_sessions
+entity attendance
+entity announcements
+studies }o--|| student_profiles
+group_enrollments }o--|| studies
+group_enrollments }o--|| class_groups
+schedule_entries }o--|| class_groups
+schedule_entries }o--|| rooms
+class_sessions }o--|| schedule_entries
+attendance }o--|| class_sessions
+attendance }o--|| group_enrollments
+announcements }o--|| class_groups
+@enduml

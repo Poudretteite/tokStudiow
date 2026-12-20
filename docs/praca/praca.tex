@@ -1,0 +1,158 @@
+% Praca inżynierska – tokStudiow. Kompilacja: XeLaTeX (zob. README.md w tym katalogu).
+% Układ według ogólnouczelnianych wymogów technicznych UR (cz. III wytycznych kierunku informatyka):
+% A4, Times New Roman 12 pt, interlinia 1,5, marginesy: górny i dolny 2,5 cm, wewnętrzny 3,5 cm,
+% tekst wyjustowany z dzieleniem wyrazów, wcięcie akapitu 1 cm, tytuły rozdziałów pogrubione, numer strony
+% u dołu przy zewnętrznym marginesie. Z wytycznych kierunku: każdy rozdział od nowej strony, rysunki i tabele
+% numerowane kolejno, podpisy kursywą 10 pt (nad tabelą, pod rysunkiem), streszczenie na stronie 3.
+\documentclass[a4paper,12pt,twoside,openany]{report}
+
+% marginesy: górny i dolny 2,5 cm, wewnętrzny 3,5 cm (oprawa), zewnętrzny 2,5 cm
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,inner=3.5cm,outer=2.5cm,footskip=1.25cm]{geometry}
+\usepackage{fontspec}
+\usepackage[polish]{babel}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\IfFontExistsTF{Consolas}{\setmonofont{Consolas}[Scale=0.9]}{\setmonofont{DejaVu Sans Mono}[Scale=0.85]}
+
+\usepackage{indentfirst}
+\usepackage{graphicx}
+\graphicspath{{../diagrams/praca/out/}{../diagrams/out/}}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{titlesec}
+\usepackage[titles]{tocloft}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+
+% --- akapit: wcięcie 1 cm, bez odstępów między akapitami, interlinia 1,5 (tabele i listingi pojedyncza)
+\usepackage{setspace}
+\onehalfspacing
+\setlength{\parindent}{1cm}
+\setlength{\parskip}{0pt}
+\setlength{\emergencystretch}{3em}
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+
+% --- nagłówki pogrubione, bez kropki na końcu tytułu; numeracja 1., 1.1., 1.1.1.
+\renewcommand{\thesection}{\arabic{chapter}.\arabic{section}}
+\titleformat{\chapter}{\normalfont\bfseries\fontsize{16}{19}\selectfont}{\thechapter.}{0.5em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+\titleformat{\section}{\normalfont\bfseries\fontsize{14}{17}\selectfont}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{18pt}{8pt}
+\titleformat{\subsection}{\normalfont\bfseries\fontsize{12}{15}\selectfont}{\thesubsection.}{0.5em}{}
+\titlespacing*{\subsection}{0pt}{12pt}{6pt}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{2}
+
+% --- spis treści z kropkami także przy rozdziałach
+\renewcommand{\cftchapdotsep}{\cftdotsep}
+\renewcommand{\cftchapaftersnum}{.}
+\renewcommand{\cftsecaftersnum}{.}
+\renewcommand{\cftsubsecaftersnum}{.}
+\renewcommand{\cfttoctitlefont}{\normalfont\bfseries\fontsize{16}{19}\selectfont}
+\renewcommand{\cftloftitlefont}{\normalfont\bfseries\fontsize{16}{19}\selectfont}
+\setlength{\cftbeforeloftitleskip}{0pt}
+\renewcommand{\cftlottitlefont}{\normalfont\bfseries\fontsize{16}{19}\selectfont}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftbeforelottitleskip}{0pt}
+
+% --- numer strony w stopce, przy zewnętrznym marginesie, 12 pt; bez nagłówków z treścią
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot[LE,RO]{\fontsize{12}{14}\selectfont\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[LE,RO]{\fontsize{12}{14}\selectfont\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% --- rysunki i tabele numerowane kolejno w całej pracy (Rysunek 1, Tabela 1);
+%     podpis kursywą Times New Roman 10 pt, wyśrodkowany: nad tabelą, pod rysunkiem
+\AtBeginEnvironment{longtable}{\singlespacing}
+\AtBeginEnvironment{tabular}{\singlespacing}
+\AtBeginEnvironment{lstlisting}{\singlespacing}
+\counterwithout{figure}{chapter}
+\counterwithout{table}{chapter}
+\DeclareCaptionFont{podpis}{\fontsize{10}{12}\selectfont\itshape}
+\captionsetup{font=podpis,labelfont=podpis,labelsep=period,justification=centering,singlelinecheck=false}
+\captionsetup[figure]{skip=6pt}
+\captionsetup[table]{position=top,skip=6pt}
+
+% --- wyliczenia: automatyczne, z półpauzą
+\setlist{itemsep=0pt,topsep=3pt}
+\setlist[itemize]{label=--}
+
+\addto\captionspolish{%
+  \renewcommand{\bibname}{Literatura}%
+  \renewcommand{\listtablename}{Wykaz tabel}%
+  \renewcommand{\listfigurename}{Wykaz rysunków}%
+  \renewcommand{\figurename}{Rysunek}%
+  \renewcommand{\tablename}{Tabela}%
+}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{gray!50},
+  backgroundcolor=\color{gray!5},
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  extendedchars=true,
+  literate={ą}{{\k{a}}}1 {ć}{{\'c}}1 {ę}{{\k{e}}}1 {ł}{{\l{}}}1 {ń}{{\'n}}1 {ó}{{\'o}}1 {ś}{{\'s}}1 {ź}{{\'z}}1 {ż}{{\.z}}1
+           {Ą}{{\k{A}}}1 {Ć}{{\'C}}1 {Ę}{{\k{E}}}1 {Ł}{{\L{}}}1 {Ń}{{\'N}}1 {Ó}{{\'O}}1 {Ś}{{\'S}}1 {Ź}{{\'Z}}1 {Ż}{{\.Z}}1
+           {–}{{--}}1
+}
+
+% nazwy z kodu, adresy, nagłówki: krój maszynowy, łamane po / . - itd.
+\DeclareUrlCommand\kod{\urlstyle{tt}}
+
+% zrzut ekranu z katalogu zrzuty/: \zrzut[szerokość jako ułamek \textwidth]{plik}{podpis}, etykieta fig:plik
+\newcommand{\zrzut}[3][1]{%
+  \begin{figure}[H]
+    \centering
+    \fbox{\includegraphics[width=\dimexpr#1\textwidth-2\fboxsep-2\fboxrule\relax]{zrzuty/#2.png}}
+    \caption{#3}
+    \label{fig:#2}
+  \end{figure}}
+\setlength{\fboxsep}{0pt}
+\setlength{\fboxrule}{0.4pt}
+
+\begin{document}
+
+% strona 1: tytułowa (liczona, bez numeru); strona 2: odwrocie strony tytułowej
+\input{strona-tytulowa}
+
+% strona 3: tytuł po polsku i angielsku oraz streszczenie
+\input{streszczenie}
+
+\tableofcontents
+\clearpage
+
+\input{rozdzialy/01-wstep}
+\input{rozdzialy/02-analiza}
+\input{rozdzialy/03-projekt}
+\input{rozdzialy/04-implementacja}
+\input{rozdzialy/05-bezpieczenstwo}
+\input{rozdzialy/06-testy}
+\input{rozdzialy/07-podsumowanie}
+
+\input{bibliografia}
+
+% wykazy rysunków i tabel (w pracy jest co najmniej po 5 elementów każdego rodzaju)
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Wykaz rysunków}
+\listoffigures
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{Wykaz tabel}
+\listoftables
+
+\end{document}

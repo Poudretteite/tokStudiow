@@ -1,0 +1,26 @@
+@startuml
+!include _styl.iuml
+hide circle
+hide methods
+hide stereotypes
+hide members
+left to right direction
+entity users
+entity student_profiles
+entity lecturer_profiles
+entity dean_office_profiles
+entity faculties
+entity refresh_tokens
+entity login_throttle
+entity push_devices
+entity audit_log
+student_profiles }o--|| users
+lecturer_profiles }o--|| users
+dean_office_profiles }o--|| users
+refresh_tokens }o--|| users
+push_devices }o--|| users
+audit_log }o--|| users
+lecturer_profiles }o--|| faculties
+dean_office_profiles }o--|| faculties
+login_throttle -[hidden]- users
+@enduml

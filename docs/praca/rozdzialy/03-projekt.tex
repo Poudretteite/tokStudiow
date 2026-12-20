@@ -1,0 +1,297 @@
+\chapter{Projekt systemu i koncepcja rozwiązania}
+\label{rozdz:projekt}
+
+Projektowana aplikacja ma umożliwiać zarządzanie procesami akademickimi bezpośrednio w przeglądarce oraz na
+urządzeniach mobilnych, przy zachowaniu płynnej interakcji i maksymalnie uproszczonej obsługi. System
+zaprojektowano w architekturze klient–serwer: warstwa frontendowa odpowiada za interaktywną prezentację danych
+(planów zajęć, ocen, struktur wydziałowych), natomiast backend zapewnia trwałość danych, kontrolę dostępu opartą
+na rolach oraz logikę cyklu dydaktycznego.
+
+Z punktu widzenia użytkowego aplikacja rozwiązuje typowy problem organizacyjny na uczelni: przepływ informacji
+o ocenach, obecnościach czy zmianach w planie jest nieefektywny, gdy narzędzia są złożone i słabo dostępne na
+telefonie. Kluczowym założeniem jest więc ujęcie toku studiów w uporządkowane środowisko, w którym każda zmiana
+(np. wpisanie oceny czy odwołanie zajęć) jest od razu widoczna dla zainteresowanych i łatwa do prześledzenia
+w dzienniku zdarzeń.
+
+Ważnym elementem projektu jest wygoda korzystania z aplikacji: ograniczenie liczby kliknięć potrzebnych do
+wykonania podstawowych czynności, skrócenie czasu ich realizacji oraz prosty i czytelny interfejs. Dzięki temu
+użytkownik szybko odnajduje potrzebne informacje i wykonuje najczęstsze operacje bez zbędnych kroków.
+
+W systemie przyjęto następujące cele projektowe:
+\begin{itemize}
+  \item \textbf{Dostępność wieloplatformowa} – brak konieczności instalowania specjalistycznego oprogramowania
+    po stronie pracowników (przeglądarka), a dla studentów dodatkowo aplikacja na telefon.
+  \item \textbf{Aktualność danych} – zmiany w dzienniku, planie zajęć i ogłoszeniach są widoczne dla powiązanych
+    użytkowników przy kolejnym wczytaniu widoku, bez opóźnień wynikających z przetwarzania wsadowego.
+  \item \textbf{Operacje domenowe} – zamiast ogólnego zarządzania tabelami system dostarcza narzędzia dedykowane
+    procesom uczelnianym: konfiguracja semestrów, układanie planu z kontrolą kolizji, propozycje ocen końcowych,
+    indeks ze średnią, listy obecności.
+  \item \textbf{Trwałość i integralność danych} – zapis historii studiów bez ryzyka utraty powiązań między
+    studentem, przedmiotem a prowadzącym, także przy równoczesnej pracy wielu osób.
+  \item \textbf{Import danych} – szybkie zasilanie systemu przez wklejenie danych z arkusza kalkulacyjnego lub
+    plik CSV (listy studentów, oceny całej grupy), bez ręcznego wypełniania formularzy.
+\end{itemize}
+
+\section{Wymagania funkcjonalne}
+
+Wymagania funkcjonalne określają funkcje przypisane do poszczególnych grup użytkowników. Obejmują one obsługę
+danych związanych z tokiem studiów – oceny, obecności, plan zajęć i przedmioty – oraz podstawową komunikację
+pomiędzy studentami, prowadzącymi i administracją. Tabela~\ref{tab:fr} zawiera wymagania zrealizowane
+w prototypie.
+
+\begin{longtable}{@{}p{1.5cm}p{4cm}p{8.6cm}@{}}
+\caption{Wymagania funkcjonalne}\label{tab:fr}\\
+\toprule
+ID & Wymaganie & Opis skrócony \\
+\midrule
+\endfirsthead
+\toprule
+ID & Wymaganie & Opis skrócony \\
+\midrule
+\endhead
+FR-01 & Zarządzanie strukturą & Wydziały, semestry i sale (administrator); kierunki i przedmioty z formami zajęć
+  (dziekanat). \\
+FR-02 & Definiowanie przedmiotów & Kod, nazwa, punkty ECTS, semestr; formy zajęć z liczbą godzin i skalą oceny
+  (2,0–5,0 albo zal/nzal). \\
+FR-03 & Importowanie studentów & Wklejenie kolumn z arkusza lub plik CSV; podgląd z walidacją każdego wiersza,
+  zapis w jednej transakcji, automatyczny adres uczelniany i hasła startowe. \\
+FR-04 & Konfigurowanie cyklu & Grupy zajęciowe (także kilka naraz), przypisanie prowadzących, zapisy studentów,
+  równy podział studentów między grupy. \\
+FR-05 & Układanie planu & Terminy co tydzień, w tygodnie A/B lub wybrane tygodnie; kontrola kolizji sal,
+  prowadzących i studentów; podpowiedź wolnych sal. \\
+FR-06 & Ewidencjonowanie obecności & Zajęcia tworzone z planu, statusy obecny/nieobecny/spóźniony/
+  usprawiedliwiony, odwoływanie i dodawanie zajęć. \\
+FR-07 & Wystawianie ocen cząstkowych & Elementy zaliczenia z wagami, wpisywanie ocen całej kolumny, wklejenie
+  i import z arkusza, poprawy (kolejne próby). \\
+FR-08 & Oceny końcowe & Propozycje wyliczane z ocen cząstkowych, zatwierdzanie całej grupy, terminy I, II
+  i komisyjny. \\
+FR-09 & Korekty ocen & Prowadzący w terminie korekt (koniec sesji + 2 dni), później tylko dziekanat; każda
+  zmiana w dzienniku zdarzeń. \\
+FR-10 & Publikowanie ogłoszeń & Do grup, kierunku, wydziału lub całej uczelni; jedno ogłoszenie do wielu
+  odbiorców naraz. \\
+FR-11 & Przeglądanie planu & Plan tygodniowy studenta i prowadzącego z zajęciami odwołanymi i dodatkowymi. \\
+FR-12 & Sprawdzanie ocen i obecności & Widok studenta w przeglądarce i aplikacji mobilnej. \\
+FR-13 & Indeks i średnia & Zatwierdzone oceny końcowe pogrupowane po semestrach, średnia dla każdego kierunku. \\
+FR-14 & Zmiana hasła & Wymuszona przy haśle startowym; reset przez administratora lub dziekanat. \\
+FR-15 & Autoryzowanie dostępu & Uprawnienia według roli oraz dostęp tylko do własnych obiektów (grup, studentów,
+  wydziału). \\
+FR-16 & Wyszukiwanie & Wyszukiwarka grup (przedmiot, forma, numer, prowadzący), filtrowanie studentów i kont. \\
+FR-17 & Dziennik zdarzeń & Przegląd zmian w systemie przez administratora. \\
+FR-18 & Praca offline & Aplikacja mobilna pokazuje dane z ostatniego połączenia, gdy nie ma internetu. \\
+\bottomrule
+\end{longtable}
+
+Wymagania pogrupowane według przeznaczenia:
+\begin{itemize}
+  \item zarządzanie strukturą i cyklem: FR-01, FR-02, FR-04, FR-05;
+  \item obsługa danych: FR-03, FR-13, FR-17;
+  \item narzędzia dydaktyczne: FR-06, FR-07, FR-08, FR-09;
+  \item komunikacja i dostęp studenta: FR-10, FR-11, FR-12, FR-18;
+  \item bezpieczeństwo: FR-14, FR-15.
+\end{itemize}
+
+Poza zakresem prototypu pozostały funkcje wymagające integracji z zewnętrznymi systemami lub osobnych procesów
+uczelni: powiadomienia push, eksport dokumentów do PDF i XLSX, wnioski i stypendia, praktyki, ankiety,
+szkolenia oraz obsługa prac dyplomowych. Schemat bazy rezerwuje już tabelę urządzeń dla powiadomień push.
+
+\section{Wymagania niefunkcjonalne}
+
+Oprócz funkcji użytkowych system musi spełniać wymagania dotyczące jakości działania: bezpieczeństwa danych,
+spójności, wydajności i wygody pracy na różnych urządzeniach. Tabela~\ref{tab:nfr} przedstawia je wraz ze
+sposobem realizacji.
+
+\begin{longtable}{@{}p{1.7cm}p{3.9cm}p{8.5cm}@{}}
+\caption{Wymagania niefunkcjonalne i sposób ich realizacji}\label{tab:nfr}\\
+\toprule
+ID & Wymaganie & Realizacja \\
+\midrule
+\endfirsthead
+\toprule
+ID & Wymaganie & Realizacja \\
+\midrule
+\endhead
+NFR-01 & Dostosowanie widoku & Responsywny interfejs webowy (Tailwind CSS); aplikacja natywna na telefon. \\
+NFR-02 & Przechowywanie lokalne & Ostatnie odpowiedzi API zapisywane w prywatnym katalogu aplikacji mobilnej
+  (do 30 dni), usuwane przy wylogowaniu. \\
+NFR-03 & Ochrona danych & Hasła w postaci skrótów BCrypt; transmisja przez HTTPS (HSTS), refresh token
+  w ciasteczku \kod{HttpOnly} lub w Keychain/Keystore. \\
+NFR-04 & Czas odpowiedzi & Typowe zapytania API poniżej 200 ms (pomiar w rozdziale~\ref{rozdz:testy}). \\
+NFR-05 & Zarządzanie sesją & Krótkotrwały token JWT (15 min) i rotowany refresh token z wykrywaniem ponownego
+  użycia. \\
+NFR-06 & Separacja uprawnień & RBAC na poziomie adresów i metod oraz kontrola własności obiektów
+  (cudze dane – odpowiedź 404). \\
+NFR-07 & Minimalna liczba czynności & Operacje zbiorcze, edycja w miejscu, obsługa z klawiatury
+  (podrozdział~\ref{sec:ergonomia}). \\
+NFR-08 & Spójność web–mobile & Wspólny pakiet TypeScript: typy API, komunikaty błędów, logika planu i ocen. \\
+NFR-09 & Rozliczalność & Dziennik zdarzeń tylko do dopisywania, zabezpieczony wyzwalaczami w bazie. \\
+NFR-10 & Spójność przy współbieżności & Transakcje, blokady pesymistyczne i optymistyczne, testy współbieżne. \\
+NFR-11 & Utrzymywalność & Testy automatyczne i ciągła integracja przy każdej zmianie kodu. \\
+\bottomrule
+\end{longtable}
+
+W przypadku systemu akademickiego kluczowe znaczenie mają następujące aspekty:
+\begin{itemize}
+  \item NFR-04, NFR-07 (wydajność i użyteczność): interfejs musi działać płynnie i umożliwiać szybkie wykonanie
+    zadań, takich jak wystawianie ocen, przy minimalnej liczbie kliknięć;
+  \item NFR-03, NFR-05, NFR-06, NFR-09 (bezpieczeństwo): dane studentów i ich wyniki są zasobami prywatnymi,
+    dlatego muszą być chronione przed niepowołanym dostępem, a każda zmiana – możliwa do prześledzenia;
+  \item NFR-02 (mobilność): student ma dostęp do planu zajęć także bez internetu, np. w budynku ze słabym
+    zasięgiem;
+  \item NFR-10 (spójność): dwie osoby pracujące jednocześnie nie mogą doprowadzić do kolizji w planie czy
+    przepełnienia grupy.
+\end{itemize}
+
+\section{Charakterystyka grup użytkowników}
+
+W systemie wyróżnia się cztery role, które różnią się zakresem uprawnień oraz sposobem korzystania z aplikacji.
+Podział wynika bezpośrednio z realizowanych procesów akademickich oraz przyjętego modelu RBAC.
+
+\subsection{Student}
+
+Student jest podstawowym użytkownikiem systemu. Przegląda informacje związane z przebiegiem studiów: plan zajęć
+(z zajęciami odwołanymi i dodatkowymi), oceny cząstkowe wraz z wcześniejszymi próbami, obecności, indeks ze
+średnią oraz ogłoszenia. Może studiować na kilku kierunkach jednocześnie. Szczególnie istotna jest dla niego
+aplikacja mobilna – szybki dostęp do danych, zapamiętany login i praca bez internetu.
+
+\subsection{Prowadzący zajęcia}
+
+Prowadzący odpowiada za realizację procesu dydaktycznego w przypisanych grupach. Definiuje elementy
+zaliczenia, wpisuje oceny cząstkowe, zatwierdza oceny końcowe, sprawdza obecność i publikuje ogłoszenia dla
+swoich grup. W tej roli kluczowe jest szybkie wprowadzanie danych dla całej grupy naraz. Prowadzący korzysta
+z aplikacji webowej.
+
+\subsection{Pracownik dziekanatu}
+
+Pracownik dziekanatu organizuje tok studiów na poziomie jednego wydziału. Zarządza kierunkami i przedmiotami,
+importuje studentów, tworzy grupy zajęciowe i zapisuje do nich studentów, układa plan zajęć, przegląda protokoły
+ocen końcowych i koryguje oceny po upływie terminu korekt. Widzi wyłącznie dane własnego wydziału.
+
+\subsection{Administrator systemu}
+
+Administrator odpowiada za techniczne utrzymanie aplikacji: zarządza kontami i rolami, resetuje hasła,
+konfiguruje wydziały, semestry i sale oraz przegląda dziennik zdarzeń. Jego rola ma charakter
+techniczno-nadzorczy i nie obejmuje udziału w procesach dydaktycznych.
+
+\section{Diagram przypadków użycia}
+
+Diagramy przypadków użycia podzielono według ról. Wspólne przypadki – logowanie, zmiana hasła i czytanie
+ogłoszeń – dotyczą każdej roli i pokazano je razem z przypadkami studenta (rys.~\ref{fig:uc-student}).
+Prowadzący (rys.~\ref{fig:uc-prowadzacy}) obsługuje oceny, obecności i ogłoszenia swoich grup; poprawa
+oceny w terminie korekt rozszerza prowadzenie dziennika ocen. Dziekanat i administrator
+(rys.~\ref{fig:uc-dziekanat}) mają funkcje organizacyjne i techniczne.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=13.9cm]{uc-student.png}
+  \caption{Przypadki użycia wspólne dla wszystkich ról i przypadki studenta}
+  \label{fig:uc-student}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=12.5cm]{uc-prowadzacy.png}
+  \caption{Przypadki użycia prowadzącego}
+  \label{fig:uc-prowadzacy}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=11.0cm]{uc-dziekanat.png}
+  \caption{Przypadki użycia dziekanatu i administratora}
+  \label{fig:uc-dziekanat}
+\end{figure}
+
+\section{Architektura systemu}
+
+System zaprojektowano w architekturze klient–serwer (rys.~\ref{fig:architektura}). Backend jest centralnym
+punktem systemu: realizuje wszystkie operacje na danych, logikę biznesową i kontrolę dostępu, udostępniając
+interfejs REST w formacie JSON. Wewnątrz backendu kontrolery przyjmują żądania, serwisy realizują logikę
+biznesową, a repozytoria odpowiadają za dostęp do bazy. Warstwa kliencka składa się z aplikacji webowej – głównego narzędzia
+pracowników uczelni, dostępnego też dla studentów – oraz aplikacji mobilnej przeznaczonej dla studentów.
+
+Oba klienty korzystają ze wspólnego pakietu TypeScript z typami odpowiedzi API, polskimi komunikatami błędów
+i logiką prezentacji (tygodnie A/B, propozycje ocen, podział studentów), dzięki czemu przeglądarka i telefon
+pokazują te same dane w ten sam sposób. Komunikacja odbywa się wyłącznie przez REST: dane są aktualne przy
+każdym wczytaniu widoku, a aplikacja mobilna odświeża je także po powrocie z tła.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=13.4cm]{architektura.png}
+  \caption{Architektura i wdrożenie systemu}
+  \label{fig:architektura}
+\end{figure}
+
+\section{Projekt wdrożenia}
+
+System wdrażany jest w środowisku kontenerowym Docker Compose. Każdy komponent działa w osobnym kontenerze:
+\begin{itemize}
+  \item \textbf{web} – serwer nginx z plikami zbudowanej aplikacji webowej; pełni rolę reverse proxy dla
+    adresów \kod{/api} i dodaje nagłówki bezpieczeństwa;
+  \item \textbf{api} – aplikacja Spring Boot; nie ma publicznego portu, jest dostępna tylko przez nginx
+    w wewnętrznej sieci Dockera;
+  \item \textbf{db} – baza PostgreSQL z wolumenem na dane; port dostępny tylko lokalnie na serwerze.
+\end{itemize}
+
+Przeglądarka widzi jeden adres dla aplikacji i API, dzięki czemu ciasteczko sesji \kod{SameSite=Strict}
+i polityka CSP ograniczona do własnego źródła działają bez wyjątków. W środowisku produkcyjnym przed nginx
+stoi terminacja TLS (HTTPS); tylko jej adres może przekazać adres IP klienta, który jest potrzebny do limitu
+prób logowania. Kontenery działają bez uprawnień administratora (\emph{root}).
+
+Proces budowy i weryfikacji jest zautomatyzowany w GitHub Actions: przy każdym pull requeście uruchamiane są
+testy, budowa obrazów, skan sekretów i skan bezpieczeństwa (rozdział~\ref{rozdz:testy}). Konfiguracja
+(hasła, klucz JWT) jest przekazywana przez zmienne środowiskowe i nie trafia do repozytorium.
+
+\section{Model danych}
+
+Model danych (rys.~\ref{fig:erd-struktura}--\ref{fig:erd-oceny}) obejmuje 26 tabel w czterech obszarach. Schemat powstaje z 19 migracji
+Flyway wykonywanych przy starcie aplikacji, a Hibernate jedynie sprawdza jego zgodność z encjami.
+
+\begin{itemize}
+  \item \textbf{Struktura uczelni} – wydziały, kierunki, przedmioty i ich formy zajęć (wykład, ćwiczenia,
+    laboratorium itd.) z liczbą godzin i skalą oceny, semestry z datami sesji oraz sale z pojemnością.
+  \item \textbf{Konta i bezpieczeństwo} – użytkownicy z rolą, profile studenta (numer albumu), prowadzącego
+    i pracownika dziekanatu, refresh tokeny (tylko skróty, z rodziną sesji), liczniki nieudanych logowań oraz
+    dziennik zdarzeń.
+  \item \textbf{Zajęcia i plan} – studia (student na kierunku, z semestrem i statusem), grupy zajęciowe, zapisy
+    do grup (wiążące grupę ze studiami, a nie z samym studentem – student dwóch kierunków ma osobne zapisy),
+    terminy planu, konkretne zajęcia z listą obecności oraz ogłoszenia.
+  \item \textbf{Oceny} – skale ocen z wartościami (2,0–5,0 oraz zal/nzal), elementy zaliczenia z wagą,
+    oceny cząstkowe z numerem próby (poprawy) i oceny końcowe z terminem (I, II, komisyjny) i statusem
+    (robocza, zatwierdzona).
+\end{itemize}
+
+Wszystkie klucze główne są typu UUID, dzięki czemu identyfikatory nie zdradzają liczby rekordów i nie da się
+ich odgadnąć przez kolejne numerowanie. Oceny końcowe mają kolumnę wersji używaną do blokady optymistycznej,
+a dziennik zdarzeń przechowuje poprzedni i nowy stan zmienianego obiektu w formacie JSONB.
+
+Diagramy pokazują tabele i powiązania bez kolumn, osobno dla każdego obszaru; tabele łączące obszary
+(np. \kod{class_groups}) występują na kilku diagramach. Pełny diagram z kolumnami i kluczami znajduje się
+w repozytorium (\kod{docs/diagrams/out/erd.png}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=12.6cm]{erd-struktura.png}
+  \caption{Model danych – struktura uczelni i grupy zajęciowe}
+  \label{fig:erd-struktura}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=8.1cm]{erd-konta.png}
+  \caption{Model danych – konta i bezpieczeństwo}
+  \label{fig:erd-konta}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=13.6cm]{erd-zajecia.png}
+  \caption{Model danych – studia, zapisy, plan i obecności}
+  \label{fig:erd-zajecia}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=12.9cm]{erd-oceny.png}
+  \caption{Model danych – oceny}
+  \label{fig:erd-oceny}
+\end{figure}

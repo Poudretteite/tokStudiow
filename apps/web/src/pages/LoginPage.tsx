@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import { Seal } from '../components/Seal';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
