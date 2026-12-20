@@ -21,6 +21,7 @@ import pl.tokstudiow.api.university.AcademicTermRepository;
 import pl.tokstudiow.api.university.Room;
 import pl.tokstudiow.api.university.RoomRepository;
 
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -78,6 +79,26 @@ public class ScheduleService {
     public List<ScheduleEntryResponse> groupSchedule(UUID groupId) {
         ownGroup(groupId);
         return entries.findForGroup(groupId).stream().map(ScheduleEntryResponse::from).toList();
+    }
+
+    /**
+     * Terminy z planu semestru grupy, które nachodzą na podany termin – z nich formularz wie,
+     * które sale są wtedy zajęte (i przez co), zanim dziekanat spróbuje dodać zajęcia.
+     */
+    @Transactional(readOnly = true)
+    public List<ScheduleEntryResponse> busyRooms(UUID groupId, int dayOfWeek, LocalTime start, LocalTime end,
+                                                 WeekFrequency frequency, @Nullable List<Integer> weeks) {
+        ClassGroup group = ownGroup(groupId);
+        TimeSlot slot = new TimeSlot(dayOfWeek, start, end, frequency, weeks);
+        AcademicTerm term = group.getAcademicTerm();
+        ErrorCode problem = slot.problem(TimeSlot.weeksInTerm(term.getStartDate(), term.getEndDate()));
+        if (problem != null) {
+            throw new BusinessRuleException(problem);
+        }
+        return entries.findForTerm(term.getId()).stream()
+                .filter(e -> slot.overlaps(e.slot()))
+                .map(ScheduleEntryResponse::from)
+                .toList();
     }
 
     @Transactional

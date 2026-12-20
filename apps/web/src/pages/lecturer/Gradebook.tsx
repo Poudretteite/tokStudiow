@@ -10,7 +10,6 @@ import { Dialog } from '../../components/ui/Dialog';
 import { Table, Td, Th, Tr } from '../../components/ui/Table';
 import { TextField } from '../../components/ui/TextField';
 import { errorMessage } from '@tokstudiow/shared/i18n/errors';
-import { formatDate } from '@tokstudiow/shared/i18n/format';
 import { gradeHint, parseGrade } from '@tokstudiow/shared/i18n/grades';
 import { splitAttempts } from '@tokstudiow/shared/lib/attempts';
 import { GradeImportDialog } from './GradeImportDialog';
@@ -323,10 +322,26 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
                                                                 {g.gradeLabel} →
                                                             </span>
                                                         ))}
-                                                        {canCorrect(current) ? (
+                                                        {correction?.grade.id === current.id ? (
+                                                            <InlineCorrection
+                                                                groupId={groupId}
+                                                                target={correction}
+                                                                scale={scaleOf(item)}
+                                                                gradesKey={gradesKey}
+                                                                onClose={() => setCorrection(null)}
+                                                                onCorrected={(label) =>
+                                                                    setNotice(
+                                                                        `Poprawiono ocenę: ${student.firstName} ${student.lastName}, ${item.name} – ${label}.`,
+                                                                    )
+                                                                }
+                                                            />
+                                                        ) : canCorrect(current) ? (
                                                             <button
                                                                 type="button"
-                                                                onClick={() => setCorrection({ student, item, grade: current })}
+                                                                onClick={() => {
+                                                                    setNotice(null);
+                                                                    setCorrection({ student, item, grade: current });
+                                                                }}
                                                                 disabled={activeItemId !== null}
                                                                 aria-label={`Popraw pomyłkę w ocenie ${current.gradeLabel}: ${student.firstName} ${student.lastName}, ${item.name}`}
                                                                 title="Kliknij, aby poprawić błędnie wpisaną ocenę"
@@ -384,7 +399,7 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
 
                     {!activeItem && (
                         <p className="border-t border-line px-4 py-2 text-sm text-muted">
-                            Pomyłka przy wpisywaniu? Kliknij podkreśloną ocenę, aby ją poprawić.
+                            Pomyłka przy wpisywaniu? Kliknij podkreśloną ocenę, wpisz prawidłową i naciśnij Enter (Esc – anuluj).
                             {someLocked && ' Ocen bez podkreślenia nie poprawisz już sam – termin minął, zmiany wprowadza dziekanat.'}{' '}
                             {sessionSummary(group, true)} Ocenę z poprawy zaliczenia wpisz przez „Wpisz oceny”, a pojawi się obok
                             poprzedniej.
@@ -431,17 +446,6 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
                 </Panel>
             </form>
 
-            {correction && (
-                <CorrectionDialog
-                    groupId={groupId}
-                    deadline={partialGradeDeadline(group, correction.grade.issuedAt)}
-                    target={correction}
-                    scale={scaleOf(correction.item)}
-                    gradesKey={gradesKey}
-                    onClose={() => setCorrection(null)}
-                    onCorrected={(label) => setNotice(`Poprawiono ocenę na ${label}.`)}
-                />
-            )}
             {importing && (
                 <GradeImportDialog
                     groupId={groupId}
@@ -467,19 +471,22 @@ function GradeTable({ group, groupId, students, items, grades, scales, gradesKey
     );
 }
 
-// korekta błędnie wpisanej oceny
+// korekta błędnie wpisanej oceny – w samej komórce
 
-function CorrectionDialog({
-                              groupId,
-                              deadline,
-                              target,
-                              scale,
-                              gradesKey,
-                              onClose,
-                              onCorrected,
-                          }: {
+/**
+ * Pole w miejscu oceny: od razu zaznaczona dotychczasowa wartość, Enter zapisuje, Esc anuluje,
+ * wyjście z pola bez zmiany też anuluje. Poprawka zastępuje błędną ocenę (dziennik audytu zapisze,
+ * kto i kiedy ją zmienił); ocenę z poprawy zaliczenia wpisuje się jako kolejną próbę.
+ */
+function InlineCorrection({
+    groupId,
+    target,
+    scale,
+    gradesKey,
+    onClose,
+    onCorrected,
+}: {
     groupId: string;
-    deadline: string;
     target: CorrectionTarget;
     scale: GradingScale;
     gradesKey: string[];
@@ -487,7 +494,7 @@ function CorrectionDialog({
     onCorrected: (label: string) => void;
 }) {
     const queryClient = useQueryClient();
-    const [text, setText] = useState('');
+    const [text, setText] = useState(target.grade.gradeLabel);
     const value = parseGrade(text, scale);
     const unchanged = value?.label === target.grade.gradeLabel;
 
@@ -504,67 +511,47 @@ function CorrectionDialog({
         },
     });
 
-    function handleSubmit(event: FormEvent) {
-        event.preventDefault();
-        correct.mutate();
+    function commit() {
+        if (unchanged || text.trim() === '') {
+            onClose();
+        } else if (value && !correct.isPending) {
+            correct.mutate();
+        }
     }
 
+    function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            commit();
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            onClose();
+        }
+    }
+
+    const invalid = value === null;
     return (
-        <Dialog open onClose={onClose} title="Poprawa błędnie wpisanej oceny">
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                <p>
-                    <strong>
-                        {target.student.firstName} {target.student.lastName}
-                    </strong>{' '}
-                    ({target.student.albumNumber}), {target.item.name}
-                    <br />
-                    Wpisana ocena: <strong>{target.grade.gradeLabel}</strong>
-                    {target.grade.attempt > 1 && <> (próba {target.grade.attempt})</>}
-                </p>
-
-                <div>
-                    <TextField
-                        label="Prawidłowa ocena"
-                        required
-                        autoFocus
-                        autoComplete="off"
-                        inputMode={scale.type === 'NUMERIC' ? 'decimal' : 'text'}
-                        value={text}
-                        onChange={(e) => setText(e.currentTarget.value)}
-                    />
-                    <p className="mt-1 text-sm text-muted">
-                        {value ? (
-                            <>
-                                Zostanie zapisane: <strong className="text-ink">{value.label}</strong>
-                            </>
-                        ) : value === null ? (
-                            <span className="text-red-700">Nie ma takiej oceny w skali. Dozwolone: {gradeHint(scale)}.</span>
-                        ) : (
-                            <>Dozwolone: {gradeHint(scale)}</>
-                        )}
-                    </p>
-                </div>
-
-                <p className="text-sm text-muted">
-                    Poprawka zastępuje błędną ocenę: student zobaczy tylko prawidłową wartość. Powodu nie trzeba podawać –
-                    dziennik audytu zapisze, kto i kiedy zmienił ocenę. Pomyłki poprawiasz sam do {formatDate(deadline)},
-                    później tylko dziekanat. Jeśli student poprawiał zaliczenie, wpisz nową ocenę przez „Wpisz oceny” –
-                    zostanie zapisana jako kolejna próba.
-                </p>
-
-                {unchanged && <Alert>To ta sama ocena, która jest już wpisana.</Alert>}
-                {correct.isError && <Alert>{errorMessage(correct.error)}</Alert>}
-
-                <div className="flex justify-end gap-2">
-                    <Button type="button" variant="secondary" onClick={onClose}>
-                        Anuluj
-                    </Button>
-                    <Button type="submit" loading={correct.isPending} disabled={!value || unchanged}>
-                        Zapisz poprawkę
-                    </Button>
-                </div>
-            </form>
-        </Dialog>
+        <span className="inline-flex flex-col gap-1">
+            <input
+                autoFocus
+                onFocus={(e) => e.currentTarget.select()}
+                value={text}
+                onChange={(e) => setText(e.currentTarget.value)}
+                onKeyDown={handleKeyDown}
+                onBlur={() => (unchanged || text.trim() === '' ? onClose() : undefined)}
+                disabled={correct.isPending}
+                aria-label={`Prawidłowa ocena: ${target.student.firstName} ${target.student.lastName}, ${target.item.name}`}
+                aria-invalid={invalid}
+                autoComplete="off"
+                inputMode={scale.type === 'NUMERIC' ? 'decimal' : 'text'}
+                className={`w-16 rounded-sm border px-2 py-1 text-[15px] outline-none focus:ring-2 ${
+                    invalid ? 'border-red-700 focus:ring-red-700/20' : 'border-navy focus:ring-navy/20'
+                }`}
+            />
+            {invalid && <span className="text-xs text-red-700">Dozwolone: {gradeHint(scale)}</span>}
+            {!invalid && !unchanged && <span className="text-xs text-muted">Enter – zapisz, Esc – anuluj</span>}
+            {correct.isError && <span className="text-xs text-red-700">{errorMessage(correct.error)}</span>}
+        </span>
     );
 }
 
