@@ -101,9 +101,10 @@ Aplikacja jest tylko dla studentów. Logowanie i dolne zakładki (Expo Router):
 
 - **Plan** – plan zajęć tydzień po tygodniu (A/B), z zajęciami odwołanymi i dodatkowymi,
 - **Zajęcia** – przedmioty, a w każdym oceny cząstkowe z wcześniejszymi próbami i obecności,
-- **Konto** – dane konta i wylogowanie.
+- **Indeks** – zatwierdzone oceny końcowe pogrupowane po semestrach, ze średnią dla każdego kierunku,
+- **Konto** – dane konta, zmiana hasła i wylogowanie.
 
-Konta z hasłem startowym zmieniają je w przeglądarce; prowadzący, dziekanat i administrator korzystają z webu.
+Konto z hasłem startowym najpierw ustawia własne hasło (te same zasady co w przeglądarce); prowadzący, dziekanat i administrator korzystają z webu.
 Trasy są w `apps/mobile/src/app` (plik = ekran), logika ocen i obecności – we wspólnym `packages/shared`.
 
 1. Uruchom cały system w Dockerze (niżej) – aplikacja łączy się z API przez nginx na porcie 8081.

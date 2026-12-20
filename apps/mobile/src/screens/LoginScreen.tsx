@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/Button';
-import { colors, common } from '../theme';
+import { common } from '../theme';
 
 export function LoginScreen() {
     const { login } = useAuth();
@@ -35,9 +35,9 @@ export function LoginScreen() {
                     </Text>
                 )}
                 <View style={styles.field}>
-                    <Text style={styles.label}>Adres e-mail</Text>
+                    <Text style={common.label}>Adres e-mail</Text>
                     <TextInput
-                        style={styles.input}
+                        style={common.input}
                         value={email}
                         onChangeText={setEmail}
                         autoCapitalize="none"
@@ -48,9 +48,9 @@ export function LoginScreen() {
                     />
                 </View>
                 <View style={styles.field}>
-                    <Text style={styles.label}>Hasło</Text>
+                    <Text style={common.label}>Hasło</Text>
                     <TextInput
-                        style={styles.input}
+                        style={common.input}
                         value={password}
                         onChangeText={setPassword}
                         secureTextEntry
@@ -69,15 +69,4 @@ export function LoginScreen() {
 const styles = StyleSheet.create({
     form: { flex: 1, justifyContent: 'center', padding: 24, gap: 16 },
     field: { gap: 6 },
-    label: { fontSize: 15, fontWeight: '600', color: colors.ink },
-    input: {
-        borderWidth: 1,
-        borderColor: colors.line,
-        borderRadius: 6,
-        backgroundColor: colors.white,
-        paddingHorizontal: 12,
-        paddingVertical: 10,
-        fontSize: 16,
-        color: colors.ink,
-    },
 });
