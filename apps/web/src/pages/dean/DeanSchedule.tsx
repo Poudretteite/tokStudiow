@@ -16,6 +16,7 @@ import {
     conflictText,
     formatMinutes,
     frequencyText,
+    groupLabel,
     termWeek,
     timeRange,
     toMinutes,
@@ -131,8 +132,29 @@ function AddEntryForm({
     const [weeks, setWeeks] = useState<number[]>([]);
     const termWeeks = termWeek(group.termStartDate, group.termEndDate);
     const selectingWeeks = frequency === 'SELECTED_WEEKS';
-    const sortedRooms = [...rooms].sort((a, b) => `${a.building} ${a.number}`.localeCompare(`${b.building} ${b.number}`, 'pl'));
     const needed = group.capacity;
+
+    // zajęte sale w wybranym terminie – sprawdzane od razu przy zmianie dnia, godzin i tygodni
+    const slotReady = start !== '' && end !== '' && start < end && (!selectingWeeks || weeks.length > 0);
+    const slotQuery = new URLSearchParams({ dayOfWeek: day, startTime: start, endTime: end, frequency });
+    if (selectingWeeks) {
+        weeks.forEach((w) => slotQuery.append('weeks', String(w)));
+    }
+    const busy = useQuery({
+        queryKey: ['dean', 'groups', group.id, 'busy-rooms', slotQuery.toString()],
+        queryFn: () =>
+            api<ScheduleEntry[]>(
+                `/api/dean-office/groups/${encodeURIComponent(group.id)}/schedule/busy-rooms?${slotQuery.toString()}`,
+            ),
+        enabled: slotReady,
+        placeholderData: (previous) => previous,
+    });
+    const busyBy = new Map((slotReady ? (busy.data ?? []) : []).map((e) => [e.roomId, e]));
+    const tooSmall = (r: Room) => needed !== null && r.capacity !== null && r.capacity < needed;
+    const byName = (a: Room, b: Room) => `${a.building} ${a.number}`.localeCompare(`${b.building} ${b.number}`, 'pl');
+    const freeRooms = rooms.filter((r) => !busyBy.has(r.id) && !tooSmall(r)).sort(byName);
+    const otherRooms = rooms.filter((r) => busyBy.has(r.id) || tooSmall(r)).sort(byName);
+    const chosenBusy = busyBy.get(roomId);
 
     const add = useMutation({
         mutationFn: () =>
@@ -213,18 +235,38 @@ function AddEntryForm({
                         ))}
                     </Select>
                     <Select label="Sala" required value={roomId} onChange={(e) => setRoomId(e.currentTarget.value)}>
-                        <option value="">wybierz</option>
-                        {sortedRooms.map((r) => {
-                            const tooSmall = needed !== null && r.capacity !== null && r.capacity < needed;
-                            return (
-                                <option key={r.id} value={r.id} disabled={tooSmall}>
+                        <option value="">{slotReady ? `wybierz (wolnych: ${freeRooms.length})` : 'wybierz'}</option>
+                        <optgroup label="Wolne w tym terminie">
+                            {freeRooms.map((r) => (
+                                <option key={r.id} value={r.id}>
                                     {r.building}, s. {r.number}
-                                    {r.capacity !== null ? ` (${r.capacity} miejsc${tooSmall ? ' – za mała' : ''})` : ''}
+                                    {r.capacity !== null ? ` (${r.capacity} miejsc)` : ''}
                                 </option>
-                            );
-                        })}
+                            ))}
+                        </optgroup>
+                        {otherRooms.length > 0 && (
+                            <optgroup label="Niedostępne">
+                                {otherRooms.map((r) => {
+                                    const taken = busyBy.get(r.id);
+                                    return (
+                                        <option key={r.id} value={r.id} disabled>
+                                            {r.building}, s. {r.number} –{' '}
+                                            {taken
+                                                ? `zajęta: ${taken.courseName}, ${groupLabel(taken)}`
+                                                : `za mała (${r.capacity} miejsc)`}
+                                        </option>
+                                    );
+                                })}
+                            </optgroup>
+                        )}
                     </Select>
                 </div>
+                {chosenBusy && (
+                    <Alert>
+                        Wybrana sala jest w tym terminie zajęta: {chosenBusy.courseName}, {groupLabel(chosenBusy)},{' '}
+                        {timeRange(chosenBusy)}. Wybierz inną salę albo zmień godziny.
+                    </Alert>
+                )}
                 {selectingWeeks && (
                     <WeekPicker
                         termStart={group.termStartDate}

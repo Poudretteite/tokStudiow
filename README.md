@@ -22,6 +22,9 @@ Aplikacja webowa odwzorowująca uczelniany system zarządzania tokiem studiów, 
 - Oceny końcowe: propozycje już wpisane, zatwierdzenie całej grupy jednym przyciskiem
 - Dziekanat: zapisy i przypisanie nowych studentów do kierunku dla wielu osób naraz, zmiana semestru lub statusu zaznaczonym; kilka grup jednym formularzem i równy (alfabetyczny) podział studentów między grupy jednym przyciskiem
 - Jedno ogłoszenie do wielu odbiorców naraz (np. do wszystkich swoich grup)
+- Pomyłkę w ocenie poprawia się w samej komórce dziennika: kliknięcie, nowa ocena, Enter
+- Wyszukiwarka grup (przedmiot, forma, numer, prowadzący; Enter otwiera jedyny wynik)
+- Przy układaniu planu lista sal od razu pokazuje, które są wolne w wybranym terminie, a przy zajętych – czym
 - Logowanie samym loginem (domena uczelni dopisuje się sama); w aplikacji mobilnej login jest zapamiętany i wystarczy wpisać hasło
 - Kliknięcie zajęć w planie otwiera grupę; wybrana zakładka jest w adresie; niezapisane oceny i obecności nie giną przy zmianie zakładki, a przed wyjściem ze strony system pyta
 
