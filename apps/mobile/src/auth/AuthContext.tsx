@@ -12,6 +12,8 @@ interface AuthState {
     user: Me | null;
     login: (email: string, password: string) => Promise<void>;
     logout: () => Promise<void>;
+    /** zmiana własnego hasła; po niej dane konta są wczytywane od nowa (znika „hasło startowe”) */
+    changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
     /** ponowna próba odtworzenia sesji po braku połączenia */
     retry: () => void;
 }
@@ -68,17 +70,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setStatus('signedIn');
     }, []);
 
+    const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+        await session.changePassword(currentPassword, newPassword);
+        queryClient.clear();
+        setUser(await session.request<Me>('/api/me'));
+    }, [queryClient]);
+
     const logout = useCallback(async () => {
         await session.logout();
         signOutLocally();
     }, [signOutLocally]);
 
     const value = useMemo(
-        () => ({ status, user, login, logout, retry: () => {
+        () => ({ status, user, login, logout, changePassword, retry: () => {
             setStatus('checking');
             void session.restore().then(apply);
         } }),
-        [status, user, login, logout, apply],
+        [status, user, login, logout, changePassword, apply],
     );
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

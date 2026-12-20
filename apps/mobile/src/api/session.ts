@@ -99,7 +99,7 @@ export function createSession({ baseUrl, storage, fetchFn = fetch }: SessionOpti
         return refreshInFlight;
     }
 
-    return {
+    const api = {
         /** Wywoływane, gdy sesji nie da się odnowić – interfejs wraca do logowania. */
         setExpiredHandler(handler: (() => void) | null) {
             onExpired = handler;
@@ -131,6 +131,18 @@ export function createSession({ baseUrl, storage, fetchFn = fetch }: SessionOpti
                     body: JSON.stringify({ refreshToken }),
                 }).catch(() => undefined);
             }
+        },
+
+        /**
+         * Zmiana własnego hasła (także startowego). Serwer kończy pozostałe sesje konta i oddaje
+         * nową parę tokenów dla tego urządzenia – stary refresh token przestaje działać.
+         */
+        async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+            const tokens = await api.request<Tokens>('/api/auth/password', {
+                method: 'POST',
+                body: JSON.stringify({ currentPassword, newPassword }),
+            });
+            await keep(tokens);
         },
 
         /** Zapytanie do API z tokenem; po 401 jedno odświeżenie i powtórka. */
@@ -168,6 +180,7 @@ export function createSession({ baseUrl, storage, fetchFn = fetch }: SessionOpti
             return (await response.json()) as T;
         },
     };
+    return api;
 }
 
 export type Session = ReturnType<typeof createSession>;

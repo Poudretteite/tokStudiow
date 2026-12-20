@@ -1,12 +1,14 @@
+import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ROLE_LABELS } from '@tokstudiow/shared/i18n/labels';
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
 import { colors, common } from '../../theme';
 
-/** Dane konta i wylogowanie. Zmiana hasła i pozostałe ustawienia są w wersji przeglądarkowej. */
+/** Dane konta, zmiana hasła i wylogowanie. */
 export default function AccountTab() {
     const { user, logout } = useAuth();
+    const router = useRouter();
     if (!user) {
         return null;
     }
@@ -30,7 +32,7 @@ export default function AccountTab() {
                     </View>
                 ))}
             </View>
-            <Text style={common.muted}>Hasło zmienisz w wersji przeglądarkowej.</Text>
+            <Button label="Zmień hasło" variant="secondary" onPress={() => router.push('/password')} />
             <Button label="Wyloguj" onPress={() => void logout()} />
         </ScrollView>
     );

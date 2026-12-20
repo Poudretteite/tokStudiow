@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ROLE_LABELS } from '@tokstudiow/shared/i18n/labels';
 import { ApiError } from '../api';
 import { AuthProvider, useAuth } from '../auth/AuthContext';
+import { ChangePasswordScreen } from '../screens/ChangePasswordScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { MessageScreen } from '../screens/MessageScreen';
 import { colors, common } from '../theme';
@@ -55,13 +56,7 @@ function Gate() {
     } else if (status === 'signedOut' || !user) {
         screen = <LoginScreen />;
     } else if (user.mustChangePassword) {
-        screen = (
-            <MessageScreen
-                title="Ustaw własne hasło"
-                text="Logujesz się hasłem startowym. Zmień je w wersji przeglądarkowej, a potem zaloguj się tutaj ponownie."
-                actions={[signOut]}
-            />
-        );
+        screen = <ChangePasswordScreen forced onSignOut={signOut.onPress} />;
     } else if (user.role !== 'STUDENT') {
         screen = (
             <MessageScreen
@@ -85,6 +80,7 @@ function Gate() {
         >
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="groups/[groupId]" options={{ title: 'Zajęcia', headerBackTitle: 'Wróć' }} />
+            <Stack.Screen name="password" options={{ title: 'Zmiana hasła', headerBackTitle: 'Wróć' }} />
         </Stack>
     );
 }

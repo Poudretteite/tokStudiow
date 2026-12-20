@@ -6,8 +6,8 @@ import { OfflineError } from '../api/session';
 import { colors, common } from '../theme';
 import { Button } from './Button';
 
-/** Komunikat przy odczycie: brak sieci, znany kod z API albo ogólny opis. */
-export function loadErrorMessage(error: unknown): string {
+/** Komunikat błędu: brak sieci, znany kod z API albo ogólny opis (domyślnie – dla odczytu danych). */
+export function loadErrorMessage(error: unknown, fallback = 'Nie udało się wczytać danych. Spróbuj ponownie.'): string {
     if (error instanceof OfflineError) {
         return error.message;
     }
@@ -17,7 +17,7 @@ export function loadErrorMessage(error: unknown): string {
     if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
         return ERROR_MESSAGES.ACCESS_DENIED;
     }
-    return 'Nie udało się wczytać danych. Spróbuj ponownie.';
+    return fallback;
 }
 
 interface Props<T> {

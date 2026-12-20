@@ -22,6 +22,17 @@ export const common = StyleSheet.create({
     title: { fontSize: 22, fontWeight: '700', color: colors.ink },
     text: { fontSize: 16, color: colors.ink },
     muted: { fontSize: 14, color: colors.muted },
+    label: { fontSize: 15, fontWeight: '600', color: colors.ink },
+    input: {
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 6,
+        backgroundColor: colors.white,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        fontSize: 16,
+        color: colors.ink,
+    },
     button: {
         backgroundColor: colors.navy,
         borderRadius: 6,

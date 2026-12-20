@@ -43,6 +43,13 @@ function fakeServer() {
                 return body.password === 'dobre-haslo' ? issue() : json(401, { code: 'INVALID_CREDENTIALS' });
             case '/api/auth/refresh':
                 return body?.refreshToken === validRefresh ? issue() : json(401, { code: 'INVALID_REFRESH_TOKEN' });
+            case '/api/auth/password': {
+                const auth = new Headers(init?.headers).get('Authorization');
+                if (auth !== `Bearer ${validAccess}`) {
+                    return json(401, { code: 'UNAUTHORIZED' });
+                }
+                return body.currentPassword === 'dobre-haslo' ? issue() : json(400, { code: 'CURRENT_PASSWORD_INCORRECT' });
+            }
             case '/api/auth/logout':
                 validRefresh = null;
                 return json(204, null);
@@ -143,6 +150,33 @@ describe('mobile session', () => {
         expect(await session.restore()).toBe('offline');
         await expect(session.request('/api/me')).rejects.toBeInstanceOf(OfflineError);
         expect(storage.value).toBe('refresh-7');
+    });
+
+    it('keeps the new tokens after a password change, so the old refresh token is not reused', async () => {
+        const server = fakeServer();
+        const storage = memoryStorage();
+        const session = createSession({ baseUrl: 'http://api.test', storage, fetchFn: server.fetchFn });
+        await session.login('anna@uczelnia.pl', 'dobre-haslo');
+
+        await session.changePassword('dobre-haslo', 'zielony-rower-nad-wisla');
+
+        expect(storage.value).toBe('refresh-2');
+        expect(await session.request('/api/me')).toEqual({ path: '/api/me' });
+    });
+
+    it('reports a wrong current password without ending the session', async () => {
+        const server = fakeServer();
+        const storage = memoryStorage();
+        const session = createSession({ baseUrl: 'http://api.test', storage, fetchFn: server.fetchFn });
+        const expired = vi.fn();
+        session.setExpiredHandler(expired);
+        await session.login('anna@uczelnia.pl', 'dobre-haslo');
+
+        await expect(session.changePassword('zle', 'zielony-rower-nad-wisla')).rejects.toMatchObject({
+            code: 'CURRENT_PASSWORD_INCORRECT',
+        });
+        expect(expired).not.toHaveBeenCalled();
+        expect(storage.value).toBe('refresh-1');
     });
 
     it('logs out on the server with the stored token and clears it locally', async () => {
