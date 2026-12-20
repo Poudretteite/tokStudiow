@@ -23,6 +23,7 @@ public enum ErrorCode {
     DATA_CONFLICT("Data conflict"),
     CONCURRENT_MODIFICATION("Data was changed in the meantime"),
     DUPLICATE_STUDENT_IN_REQUEST("Each student may appear only once in the request"),
+    DUPLICATE_GROUP_IN_REQUEST("Each group may appear only once in the request"),
 
     // Logowanie i hasła
     INVALID_CREDENTIALS("Invalid email or password"),

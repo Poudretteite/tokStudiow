@@ -172,8 +172,45 @@ class AnnouncementTest extends IntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.content").value("<script>alert(1)</script>"));
     }
+    // wielu odbiorców naraz
+
+    @Test
+    void oneAnnouncementGoesToManyTargetsAtOnce() throws Exception {
+        announceMany("dziekanat@test.pl", "Sesja", """
+                {"targetType": "GROUP", "targetId": "%s"},
+                {"targetType": "FIELD_OF_STUDY", "targetId": "%s"},
+                {"targetType": "GROUP", "targetId": "%s"}
+                """.formatted(piotrLab.getId(), computerScience.getId(), piotrLab.getId()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[*].target.type", contains("GROUP", "FIELD_OF_STUDY")));
+
+        feed("anna@test.pl").andExpect(jsonPath("$[*].title", contains("Sesja", "Sesja")));
+        feed("ewa@test.pl").andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void oneForbiddenTargetRollsBackTheWholeBatch() throws Exception {
+        announceMany("piotr@test.pl", "Kolokwium", """
+                {"targetType": "GROUP", "targetId": "%s"},
+                {"targetType": "GROUP", "targetId": "%s"}
+                """.formatted(piotrLab.getId(), ewaSeminar.getId()))
+                .andExpect(status().isNotFound());
+        announceMany("piotr@test.pl", "Pusto", "").andExpect(status().isBadRequest());
+
+        feed("anna@test.pl").andExpect(jsonPath("$", hasSize(0)));
+    }
 
     // pomocnicze
+
+    private ResultActions announceMany(String email, String title, String targets) throws Exception {
+        return mvc.perform(post("/api/announcements/batch")
+                .header(AUTHORIZATION, bearer(tokenFor(email)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"title": "%s", "content": "Treść.", "targets": [%s]}
+                        """.formatted(title, targets)));
+    }
 
     private ResultActions announce(String email, String type, UUID targetId, String title, String content)
             throws Exception {

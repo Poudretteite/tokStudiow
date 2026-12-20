@@ -1,3 +1,5 @@
+import { UNIVERSITY_EMAIL_DOMAIN } from '@tokstudiow/shared/lib/login';
+
 /**
  * Wczytywanie listy studentów wklejonej z Excela lub z pliku CSV. Czysta logika bez Reacta,
  * dlatego ma własne testy jednostkowe. Serwer i tak sprawdza wszystko jeszcze raz.
@@ -18,7 +20,7 @@ export const FIELD_LABELS: Record<ImportField, string> = {
 };
 
 /** Domena adresów studentów – ta sama co app.student-email-domain na serwerze. */
-export const STUDENT_EMAIL_DOMAIN = 'tokstudiow.pl';
+export const STUDENT_EMAIL_DOMAIN = UNIVERSITY_EMAIL_DOMAIN;
 
 export interface ImportRow {
     firstName: string;

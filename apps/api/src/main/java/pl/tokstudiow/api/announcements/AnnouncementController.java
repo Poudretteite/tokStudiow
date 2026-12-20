@@ -37,6 +37,14 @@ public class AnnouncementController {
         return service.create(request);
     }
 
+    /** To samo ogłoszenie do kilku odbiorców naraz. */
+    @PostMapping("/batch")
+    @PreAuthorize("hasAnyRole('LECTURER', 'DEAN_OFFICE', 'ADMIN')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public List<AnnouncementResponse> createMany(@Valid @RequestBody AnnouncementBatchRequest request) {
+        return service.createMany(request);
+    }
+
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('LECTURER', 'DEAN_OFFICE', 'ADMIN')")
     public AnnouncementResponse edit(@PathVariable UUID id, @Valid @RequestBody AnnouncementEditRequest request) {

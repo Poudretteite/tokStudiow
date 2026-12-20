@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { loginEmail } from '@tokstudiow/shared/lib/login';
 import { useAuth } from '../auth/AuthContext';
+import { lastLogin } from '../auth/lastLogin';
 import { Button } from '../components/Button';
 import { common } from '../theme';
 
@@ -10,12 +12,28 @@ export function LoginScreen() {
     const [password, setPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
+
+    // zapamiętany login: od razu kursor w haśle
+    useEffect(() => {
+        let active = true;
+        void lastLogin.get().then((saved) => {
+            if (active && saved) {
+                setEmail((current) => current || saved);
+                passwordInput.current?.focus();
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
 
     const submit = async () => {
         setBusy(true);
         setError(null);
         try {
-            await login(email.trim(), password);
+            await login(loginEmail(email), password);
+            void lastLogin.set(email.trim());
         } catch (e) {
             setError(e instanceof Error ? e.message : 'Nie udało się zalogować.');
             setPassword('');
@@ -35,27 +53,34 @@ export function LoginScreen() {
                     </Text>
                 )}
                 <View style={styles.field}>
-                    <Text style={common.label}>Adres e-mail</Text>
+                    <Text style={common.label}>Login lub adres e-mail</Text>
                     <TextInput
                         style={common.input}
                         value={email}
                         onChangeText={setEmail}
                         autoCapitalize="none"
-                        autoComplete="email"
+                        autoCorrect={false}
+                        autoComplete="username"
                         keyboardType="email-address"
                         textContentType="username"
-                        accessibilityLabel="Adres e-mail"
+                        placeholder="np. an123456"
+                        returnKeyType="next"
+                        onSubmitEditing={() => passwordInput.current?.focus()}
+                        submitBehavior="submit"
+                        accessibilityLabel="Login lub adres e-mail"
                     />
                 </View>
                 <View style={styles.field}>
                     <Text style={common.label}>Hasło</Text>
                     <TextInput
+                        ref={passwordInput}
                         style={common.input}
                         value={password}
                         onChangeText={setPassword}
                         secureTextEntry
                         autoComplete="current-password"
                         textContentType="password"
+                        returnKeyType="go"
                         onSubmitEditing={submit}
                         accessibilityLabel="Hasło"
                     />

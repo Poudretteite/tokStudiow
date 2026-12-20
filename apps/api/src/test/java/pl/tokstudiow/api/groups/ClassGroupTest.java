@@ -20,6 +20,7 @@ import pl.tokstudiow.api.user.User;
 
 import java.time.LocalDate;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -102,6 +103,43 @@ class ClassGroupTest extends IntegrationTest {
     @Test
     void deanOfficeOfAnotherFacultyCannotCreateGroup() throws Exception {
         createGroup(otherDeanToken, 1, 20).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deanOfficeCreatesManyGroupsWithNextFreeNumbers() throws Exception {
+        createGroup(deanToken, 2, 20).andExpect(status().isCreated());
+
+        createGroups(deanToken, 3)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$[*].groupNumber", contains(1, 3, 4)));
+        createGroups(otherDeanToken, 2).andExpect(status().isNotFound());
+        createGroups(lecturerToken, 2).andExpect(status().isForbidden());
+        createGroups(deanToken, 21).andExpect(status().isBadRequest());
+        facultyGroups(deanToken).andExpect(jsonPath("$", hasSize(4)));
+    }
+
+    @Test
+    void studentsAreSplitBetweenGroupsAtOnce() throws Exception {
+        String first = groupId(createGroup(deanToken, 1, 20));
+        String second = groupId(createGroup(deanToken, 2, 20));
+
+        enrollSplit(first, annaStudyId, second, janStudyId)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$", hasSize(2)));
+        roster(first, deanToken).andExpect(jsonPath("$[*].studyId", contains(annaStudyId)));
+        roster(second, deanToken).andExpect(jsonPath("$[*].studyId", contains(janStudyId)));
+    }
+
+    @Test
+    void splitIsAllOrNothing() throws Exception {
+        String first = groupId(createGroup(deanToken, 1, 20));
+        String second = groupId(createGroup(deanToken, 2, 1));
+        enroll(second, janStudyId).andExpect(status().isCreated());
+
+        // druga grupa jest pełna – zapis Anny do pierwszej też się cofa
+        enrollSplit(first, annaStudyId, second, annaStudyId).andExpect(status().isConflict());
+        roster(first, deanToken).andExpect(jsonPath("$", hasSize(0)));
+        enrollSplit(first, annaStudyId, first, janStudyId).andExpect(status().isBadRequest());
     }
 
     // zapisy i reguły
@@ -271,6 +309,30 @@ class ClassGroupTest extends IntegrationTest {
                         {"courseComponentId": "%s", "academicTermId": "%s", "lecturerId": "%s",
                          "groupNumber": %d, "capacity": %d}
                         """.formatted(labComponentId, termId, lecturerId, number, capacity)));
+    }
+
+    private ResultActions createGroups(String token, int count) throws Exception {
+        return mvc.perform(post("/api/dean-office/groups/batch")
+                .header(AUTHORIZATION, bearer(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"courseComponentId": "%s", "academicTermId": "%s", "lecturerId": "%s",
+                         "count": %d, "capacity": 15}
+                        """.formatted(labComponentId, termId, lecturerId, count)));
+    }
+
+    private String groupId(ResultActions created) throws Exception {
+        return com.jayway.jsonpath.JsonPath.read(created.andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private ResultActions enrollSplit(String firstGroup, String firstStudy, String secondGroup, String secondStudy)
+            throws Exception {
+        return mvc.perform(post("/api/dean-office/groups/enrollments/split")
+                .header(AUTHORIZATION, bearer(deanToken))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"parts": [{"groupId": "%s", "studyIds": ["%s"]}, {"groupId": "%s", "studyIds": ["%s"]}]}
+                        """.formatted(firstGroup, firstStudy, secondGroup, secondStudy)));
     }
 
     private ResultActions enroll(String groupId, String studyId) throws Exception {

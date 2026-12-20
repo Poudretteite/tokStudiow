@@ -30,6 +30,8 @@ import pl.tokstudiow.api.university.AcademicTermRepository;
 import pl.tokstudiow.api.university.CourseComponent;
 import pl.tokstudiow.api.university.CourseComponentRepository;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -123,6 +125,25 @@ public class ClassGroupService {
         audit.record("class_group", group.getId(), AuditAction.CREATE, null, snapshot);
 
         return ClassGroupResponse.from(group);
+    }
+
+    /** Kilka grup tych samych zajęć naraz, z kolejnymi wolnymi numerami. Wszystko albo nic. */
+    @Transactional
+    public List<ClassGroupResponse> createMany(CreateClassGroupsRequest request) {
+        List<ClassGroupResponse> created = new ArrayList<>();
+        short number = 1;
+        while (created.size() < request.count()) {
+            if (number > 99) {
+                throw new ConflictException(ErrorCode.GROUP_NUMBER_TAKEN);
+            }
+            if (!groups.existsByCourseComponentIdAndAcademicTermIdAndGroupNumber(
+                    request.courseComponentId(), request.academicTermId(), number)) {
+                created.add(create(new CreateClassGroupRequest(request.courseComponentId(),
+                        request.academicTermId(), request.lecturerId(), number, request.capacity())));
+            }
+            number++;
+        }
+        return created;
     }
 
     /**
@@ -230,6 +251,22 @@ public class ClassGroupService {
         }
         return request.studyIds().stream()
                 .map(studyId -> enrollOne(group, studyInFaculty(studyId, facultyId)))
+                .toList();
+    }
+
+    /**
+     * Zapis do kilku grup jednym żądaniem; każda część podlega tym samym regułom co zapis zbiorczy
+     * (limit miejsc, jedna grupa danych zajęć na studenta). Grupy blokowane są w stałej kolejności
+     * identyfikatorów, żeby dwa równoczesne podziały nie zakleszczyły się.
+     */
+    @Transactional
+    public List<RosterEntryResponse> enrollSplit(SplitEnrollRequest request) {
+        if (request.parts().stream().map(SplitEnrollRequest.Part::groupId).distinct().count() != request.parts().size()) {
+            throw new BusinessRuleException(ErrorCode.DUPLICATE_GROUP_IN_REQUEST);
+        }
+        return request.parts().stream()
+                .sorted(Comparator.comparing(SplitEnrollRequest.Part::groupId))
+                .flatMap(part -> enrollBatch(part.groupId(), new BatchEnrollRequest(part.studyIds())).stream())
                 .toList();
     }
 

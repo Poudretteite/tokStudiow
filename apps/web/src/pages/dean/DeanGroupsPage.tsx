@@ -113,7 +113,10 @@ interface ComponentOption {
     label: string;
 }
 
-/** Nowa grupa: numer podpowiada się sam (kolejny wolny), po utworzeniu od razu przechodzimy do zapisów. */
+/**
+ * Nowa grupa lub kilka naraz: numery podpowiadają się same (kolejne wolne), po utworzeniu od razu
+ * przechodzimy do zapisów (przy kilku grupach – do pierwszej, skąd można rozdzielić studentów po równo).
+ */
 function NewGroupForm({ termId, groups }: { termId: string; groups: ClassGroup[] }) {
     const { user } = useAuth();
     const navigate = useNavigate();
@@ -128,6 +131,8 @@ function NewGroupForm({ termId, groups }: { termId: string; groups: ClassGroup[]
     const [lecturerId, setLecturerId] = useState('');
     const [groupNumber, setGroupNumber] = useState('');
     const [capacity, setCapacity] = useState('');
+    const [count, setCount] = useState('1');
+    const many = Number(count) > 1;
 
     const options = byField(catalog.data?.fields ?? [], catalog.data?.courses ?? []);
     const chosen = options.flatMap((o) => o.options).find((o) => o.id === componentId);
@@ -139,17 +144,25 @@ function NewGroupForm({ termId, groups }: { termId: string; groups: ClassGroup[]
     const nextNumber = String(firstFree(usedNumbers));
 
     const create = useMutation({
-        mutationFn: () =>
-            api<ClassGroup>('/api/dean-office/groups', {
+        mutationFn: async () => {
+            const common = {
+                courseComponentId: componentId,
+                academicTermId: termId,
+                lecturerId,
+                capacity: capacity ? Number(capacity) : null,
+            };
+            if (many) {
+                const created = await api<ClassGroup[]>('/api/dean-office/groups/batch', {
+                    method: 'POST',
+                    body: JSON.stringify({ ...common, count: Number(count) }),
+                });
+                return created[0];
+            }
+            return api<ClassGroup>('/api/dean-office/groups', {
                 method: 'POST',
-                body: JSON.stringify({
-                    courseComponentId: componentId,
-                    academicTermId: termId,
-                    lecturerId,
-                    groupNumber: Number(groupNumber || nextNumber),
-                    capacity: capacity ? Number(capacity) : null,
-                }),
-            }),
+                body: JSON.stringify({ ...common, groupNumber: Number(groupNumber || nextNumber) }),
+            });
+        },
         onSuccess: async (group) => {
             await queryClient.invalidateQueries({ queryKey: ['dean', 'groups'] });
             navigate(`/dean/groups/${group.id}`);
@@ -164,7 +177,7 @@ function NewGroupForm({ termId, groups }: { termId: string; groups: ClassGroup[]
     return (
         <Panel title="Nowa grupa">
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                <div className="grid gap-4 md:grid-cols-[2fr_1.5fr_0.7fr_0.7fr]">
+                <div className="grid gap-4 md:grid-cols-[2fr_1.5fr_0.7fr_0.7fr_0.7fr]">
                     <Select label="Zajęcia" required value={componentId} onChange={(e) => setComponentId(e.currentTarget.value)}>
                         <option value="">wybierz</option>
                         {options.map((field) => (
@@ -187,12 +200,22 @@ function NewGroupForm({ termId, groups }: { termId: string; groups: ClassGroup[]
                         ))}
                     </Select>
                     <TextField
+                        label="Liczba grup"
+                        type="number"
+                        min={1}
+                        max={20}
+                        required
+                        value={count}
+                        onChange={(e) => setCount(e.currentTarget.value)}
+                    />
+                    <TextField
                         label="Numer grupy"
                         type="number"
                         min={1}
                         max={99}
-                        placeholder={nextNumber}
-                        value={groupNumber}
+                        placeholder={many ? 'auto' : nextNumber}
+                        disabled={many}
+                        value={many ? '' : groupNumber}
                         onChange={(e) => setGroupNumber(e.currentTarget.value)}
                     />
                     <TextField
@@ -207,14 +230,15 @@ function NewGroupForm({ termId, groups }: { termId: string; groups: ClassGroup[]
                 </div>
                 {chosen && (
                     <p className="text-sm text-muted">
-                        Numer grupy pozostaw pusty, aby nadać kolejny wolny ({nextNumber}). Po utworzeniu przejdziesz do
-                        zapisów studentów.
+                        {many
+                            ? `Powstanie ${count} ${groupsWord(Number(count))} z kolejnymi wolnymi numerami, z tym samym prowadzącym i limitem. Po utworzeniu przejdziesz do pierwszej z nich – tam możesz od razu rozdzielić studentów po równo między wszystkie grupy.`
+                            : `Numer grupy pozostaw pusty, aby nadać kolejny wolny (${nextNumber}). Po utworzeniu przejdziesz do zapisów studentów.`}
                     </p>
                 )}
                 {create.isError && <Alert>{errorMessage(create.error)}</Alert>}
                 <div>
                     <Button type="submit" loading={create.isPending}>
-                        Utwórz grupę
+                        {many ? `Utwórz ${count} ${groupsWord(Number(count))}` : 'Utwórz grupę'}
                     </Button>
                 </div>
             </form>
@@ -242,6 +266,13 @@ function byField(fields: FieldOfStudy[], courses: Course[]) {
 
 function componentTypeOf(option: ComponentOption) {
     return option.course.components.find((c) => c.id === option.id)!.type;
+}
+
+/** 2 grupy, 5 grup, 12 grup, 22 grupy */
+function groupsWord(n: number): string {
+    const lastTwo = n % 100;
+    const last = n % 10;
+    return last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14) ? 'grupy' : 'grup';
 }
 
 function firstFree(used: number[]): number {

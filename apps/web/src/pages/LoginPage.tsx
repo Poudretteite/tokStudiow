@@ -5,6 +5,7 @@ import { Seal } from '../components/Seal';
 import { Alert } from '../components/ui/Alert';
 import { Button } from '../components/ui/Button';
 import { TextField } from '../components/ui/TextField';
+import { loginEmail } from '@tokstudiow/shared/lib/login';
 import { loginErrorMessage } from '@tokstudiow/shared/lib/loginError';
 
 export function LoginPage() {
@@ -25,7 +26,7 @@ export function LoginPage() {
         setError(null);
         setSubmitting(true);
         try {
-            await login(email, password);
+            await login(loginEmail(email), password);
             navigate((location.state as { from?: string } | null)?.from ?? '/', { replace: true });
         } catch (e) {
             // komunikat z AuthContext (złe dane albo blokada po zbyt wielu próbach); brak sieci – ogólny
@@ -50,9 +51,12 @@ export function LoginPage() {
                     <h1 className="font-semibold">Logowanie</h1>
                     {error && <Alert>{error}</Alert>}
                     <TextField
-                        label="Adres e-mail"
-                        type="email"
+                        label="Login lub adres e-mail"
                         autoComplete="username"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        autoFocus
+                        placeholder="np. an123456"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.currentTarget.value)}
